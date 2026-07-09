@@ -25,6 +25,7 @@ if (fs.existsSync(DATA_FILE)) {
 }
 
 function saveUsers() {
+    fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
     fs.writeFileSync(DATA_FILE, JSON.stringify(users, null, 2));
 }
 
