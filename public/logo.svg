@@ -1,0 +1,11 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" width="130" height="130" viewBox="0 0 130 130">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#00f0ff"/>
+      <stop offset="1" stop-color="#bc13fe"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="118" height="118" rx="24" fill="#06040a" stroke="url(#g)" stroke-width="5"/>
+  <text x="65" y="58" font-family="Arial, sans-serif" font-size="30" font-weight="800" fill="url(#g)" text-anchor="middle">CL</text>
+  <text x="65" y="92" font-family="Arial, sans-serif" font-size="14" font-weight="700" fill="#f5f2ff" text-anchor="middle">.io</text>
+</svg>

@@ -1,0 +1,3260 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CyberLoot.io - Cyberpunk RPG Trading Game</title>
+    <!-- Google Fonts - Outfit & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="/socket.io/socket.io.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --bg-primary: #06040a;
+            --bg-secondary: #0c091a;
+            --bg-tertiary: #130f28;
+            --bg-card: rgba(22, 17, 43, 0.55);
+            --border-glow: rgba(0, 240, 255, 0.25);
+            
+            --text-primary: #f5f2ff;
+            --text-secondary: #a9a2ce;
+            --text-muted: #5e5687;
+            
+            --accent-purple: #bc13fe;
+            --accent-cyan: #00f0ff;
+            --accent-gold: #ffb700;
+            --accent-green: #39ff14;
+            --accent-red: #ff2d55;
+            
+            --glow-purple: 0 0 15px rgba(188, 19, 254, 0.6);
+            --glow-cyan: 0 0 15px rgba(0, 240, 255, 0.6);
+            --glow-gold: 0 0 15px rgba(255, 183, 0, 0.6);
+            --glow-green: 0 0 15px rgba(57, 255, 20, 0.6);
+            
+            --rarity-common: #8c9099;
+            --rarity-rare: #00b0ff;
+            --rarity-epic: #a020f0;
+            --rarity-mythic: #ff3e3e;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        body {
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            font-family: 'Outfit', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(188, 19, 254, 0.15) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(0, 240, 255, 0.15) 0px, transparent 50%);
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        body.flash-win { animation: winFlashEffect 0.4s ease-out; }
+        body.flash-lose { animation: loseFlashEffect 0.4s ease-out; }
+
+        @keyframes winFlashEffect {
+            0% { background-color: rgba(57, 255, 20, 0.15); }
+            100% { background-color: var(--bg-primary); }
+        }
+        @keyframes loseFlashEffect {
+            0% { background-color: rgba(255, 45, 85, 0.15); }
+            100% { background-color: var(--bg-primary); }
+        }
+
+        /* Container & Layout */
+        .container {
+            width: 100%;
+            max-width: 1250px;
+            height: 90vh;
+            min-height: 750px;
+            background: rgba(12, 9, 26, 0.8);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(0, 240, 255, 0.25);
+            border-radius: 20px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 30px rgba(0, 240, 255, 0.1);
+            display: grid;
+            grid-template-columns: 280px 1fr;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Authentication Overlay Screen */
+        .auth-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(6, 4, 10, 0.95);
+            backdrop-filter: blur(25px);
+            z-index: 1000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: all 0.5s ease;
+        }
+
+        .auth-card {
+            width: 100%;
+            max-width: 420px;
+            background: var(--bg-card);
+            border: 1px solid var(--accent-cyan);
+            box-shadow: 0 0 30px rgba(0, 240, 255, 0.2);
+            border-radius: 20px;
+            padding: 35px;
+            position: relative;
+            text-align: center;
+        }
+
+        .auth-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 5px;
+            background: linear-gradient(90deg, var(--accent-cyan), var(--accent-purple));
+            border-radius: 20px 20px 0 0;
+        }
+
+        .auth-tab-header {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 25px;
+        }
+
+        .auth-tab-btn {
+            background: rgba(19, 15, 40, 0.6);
+            border: 1px solid rgba(255,255,255,0.05);
+            color: var(--text-secondary);
+            padding: 10px;
+            border-radius: 8px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .auth-tab-btn.active {
+            background: var(--accent-cyan);
+            color: #06040a;
+            box-shadow: var(--glow-cyan);
+        }
+
+        .auth-form {
+            display: none;
+            flex-direction: column;
+            gap: 15px;
+            text-align: left;
+        }
+
+        .auth-form.active {
+            display: flex;
+        }
+
+        /* Left Sidebar */
+        .sidebar {
+            background-color: rgba(6, 4, 10, 0.95);
+            border-right: 1px solid rgba(0, 240, 255, 0.15);
+            padding: 24px 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .brand-logo-img {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            box-shadow: var(--glow-cyan);
+            object-fit: cover;
+        }
+
+        .brand-title {
+            font-size: 20px;
+            font-weight: 800;
+            letter-spacing: 1px;
+            background: linear-gradient(90deg, #fff, var(--text-secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .profile-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-glow);
+            border-radius: 16px;
+            padding: 16px;
+            margin-bottom: 15px;
+            position: relative;
+        }
+
+        .profile-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 3px;
+            background: linear-gradient(90deg, var(--accent-cyan), var(--accent-purple));
+        }
+
+        .profile-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: #130f28;
+            border: 2px solid var(--accent-cyan);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            color: var(--accent-cyan);
+        }
+
+        .username-info {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .username {
+            font-weight: 700;
+            font-size: 14px;
+            color: var(--text-primary);
+        }
+
+        .user-level-badge {
+            font-size: 11px;
+            color: var(--accent-purple);
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+
+        /* Progress Bar for XP */
+        .xp-bar-container {
+            margin-top: 8px;
+            width: 100%;
+            background: rgba(255,255,255,0.05);
+            border-radius: 10px;
+            height: 6px;
+            overflow: hidden;
+        }
+
+        .xp-bar {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent-cyan), var(--accent-purple));
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .xp-text {
+            font-size: 10px;
+            color: var(--text-muted);
+            display: block;
+            text-align: right;
+            margin-top: 2px;
+        }
+
+        .wallet-display {
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px dashed rgba(100, 92, 143, 0.3);
+        }
+
+        .wallet-label {
+            font-size: 10px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            font-weight: 600;
+            margin-bottom: 2px;
+        }
+
+        .wallet-amount {
+            font-size: 22px;
+            font-weight: 800;
+            color: var(--accent-gold);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .luck-badge {
+            margin-top: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(188, 19, 254, 0.1);
+            border: 1px solid rgba(188, 19, 254, 0.2);
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 11px;
+            color: var(--accent-purple);
+        }
+
+        .nav-links {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            overflow-y: auto;
+        }
+
+        .nav-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            padding: 8px 12px;
+            border-radius: 6px;
+            text-align: left;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transition: all 0.2s ease;
+        }
+
+        .nav-btn:hover, .nav-btn.active {
+            background: rgba(0, 240, 255, 0.12);
+            color: var(--text-primary);
+            box-shadow: inset 3px 0 0 var(--accent-cyan);
+        }
+
+        .sidebar-footer {
+            font-size: 10px;
+            color: var(--text-muted);
+            text-align: center;
+            border-top: 1px solid rgba(100, 92, 143, 0.15);
+            padding-top: 10px;
+        }
+
+        /* Main Workspace Area */
+        .workspace {
+            display: grid;
+            grid-template-rows: 1fr 220px;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        .content-panel {
+            padding: 24px;
+            overflow-y: auto;
+        }
+
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Card styles & Typography */
+        h2 {
+            font-size: 20px;
+            font-weight: 800;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        h2 i { color: var(--accent-cyan); }
+
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .cyber-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-glow);
+            border-radius: 16px;
+            padding: 20px;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            position: relative;
+        }
+
+        .cyber-card:hover {
+            border-color: rgba(188, 19, 254, 0.35);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3), 0 0 15px rgba(188, 19, 254, 0.05);
+            transform: translateY(-3px);
+        }
+
+        /* Buttons & Forms */
+        .btn {
+            background: linear-gradient(135deg, var(--accent-cyan), #00aaff);
+            color: #06040a;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-family: 'Outfit', sans-serif;
+            font-weight: 700;
+            font-size: 13px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            box-shadow: var(--glow-cyan);
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn:hover {
+            transform: scale(1.02);
+            filter: brightness(1.1);
+        }
+
+        .btn-purple {
+            background: linear-gradient(135deg, var(--accent-purple), #9000d1);
+            box-shadow: var(--glow-purple);
+            color: white;
+        }
+
+        .btn-outline {
+            background: transparent;
+            border: 2px solid rgba(0, 240, 255, 0.5);
+            box-shadow: none;
+            color: var(--text-primary);
+        }
+
+        .btn:disabled {
+            background: #18142b !important;
+            box-shadow: none !important;
+            border-color: transparent !important;
+            color: var(--text-muted) !important;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        .input-group {
+            position: relative;
+            margin-bottom: 12px;
+        }
+
+        .input-label {
+            display: block;
+            font-size: 11px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            font-weight: 600;
+            margin-bottom: 6px;
+        }
+
+        .cyber-input {
+            width: 100%;
+            background: rgba(6, 4, 10, 0.8);
+            border: 1px solid var(--border-glow);
+            border-radius: 8px;
+            padding: 10px 12px;
+            color: var(--text-primary);
+            font-family: 'Outfit', sans-serif;
+            font-size: 14px;
+            font-weight: 600;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+        .cyber-input:focus {
+            border-color: var(--accent-purple);
+            box-shadow: 0 0 10px rgba(188, 19, 254, 0.2);
+        }
+
+        /* Prediction Toggles for Dice */
+        .dice-toggle-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .dice-toggle-btn {
+            background: rgba(6, 4, 10, 0.6);
+            border: 1px solid var(--border-glow);
+            border-radius: 8px;
+            color: var(--text-secondary);
+            padding: 10px;
+            font-weight: 700;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-align: center;
+        }
+
+        .dice-toggle-btn.active {
+            background: var(--accent-cyan);
+            color: #06040a;
+            box-shadow: var(--glow-cyan);
+            border-color: var(--accent-cyan);
+        }
+
+        /* 3D Spin Dice Visual */
+        .dice-roller-visual {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+            background: rgba(6, 4, 10, 0.5);
+            padding: 20px;
+            border-radius: 16px;
+            border: 1px dashed rgba(0, 240, 255, 0.2);
+        }
+
+        .dice-box {
+            width: 75px;
+            height: 75px;
+            background: linear-gradient(135deg, var(--bg-tertiary), var(--bg-secondary));
+            border: 2px solid var(--accent-cyan);
+            box-shadow: var(--glow-cyan);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            font-weight: 800;
+            color: var(--accent-cyan);
+            transition: transform 0.5s ease;
+        }
+
+        .dice-box.rolling {
+            animation: rollDiceAnim 0.6s infinite alternate;
+        }
+
+        /* Slots CSS Update with Neon Glow */
+        .slots-visual-container {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin: 15px 0;
+            padding: 20px;
+            background: rgba(6, 4, 10, 0.7);
+            border-radius: 16px;
+            border: 2px solid var(--accent-purple);
+            box-shadow: 0 0 20px rgba(188, 19, 254, 0.3), inset 0 0 15px rgba(188, 19, 254, 0.2);
+        }
+
+        .slot-reel {
+            width: 75px;
+            height: 75px;
+            background: #020104;
+            border: 2px solid var(--accent-cyan);
+            box-shadow: 0 0 10px rgba(0, 240, 255, 0.2);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 32px;
+            text-shadow: 0 0 8px rgba(255, 255, 255, 0.8);
+            transition: all 0.1s ease;
+        }
+
+        .slot-reel.spinning {
+            animation: slotSpinAnim 0.1s infinite linear;
+        }
+
+        @keyframes slotSpinAnim {
+            0% { transform: translateY(-8px); filter: blur(3px); }
+            100% { transform: translateY(8px); filter: blur(3px); }
+        }
+
+        /* Blackjack Game Styles */
+        .blackjack-table {
+            display: grid;
+            grid-template-rows: auto auto auto;
+            gap: 15px;
+            background: rgba(6, 4, 10, 0.5);
+            border-radius: 16px;
+            padding: 20px;
+            border: 1px dashed rgba(188, 19, 254, 0.2);
+        }
+
+        .bj-section-title {
+            font-size: 12px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            margin-bottom: 6px;
+        }
+
+        .cards-area {
+            display: flex;
+            gap: 10px;
+            min-height: 90px;
+            align-items: center;
+        }
+
+        .bj-card {
+            width: 60px;
+            height: 85px;
+            background: rgba(19, 15, 40, 0.85);
+            border: 2px solid var(--accent-cyan);
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 8px;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 700;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.4);
+            animation: dealCard 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+        }
+
+        @keyframes dealCard {
+            from { transform: translateY(-50px) rotate(-10deg); opacity: 0; }
+            to { transform: translateY(0) rotate(0); opacity: 1; }
+        }
+
+        .bj-card.red { border-color: var(--accent-red); color: var(--accent-red); }
+        .bj-card.blue { border-color: var(--accent-cyan); color: var(--accent-cyan); }
+
+        .bj-card-suit { align-self: flex-end; font-size: 18px; }
+
+        /* Multi-Egg Selection Panels */
+        .egg-tier-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 15px;
+        }
+
+        .egg-tier-card {
+            background: rgba(12, 9, 26, 0.6);
+            border: 1px solid var(--border-glow);
+            border-radius: 16px;
+            padding: 15px;
+            text-align: center;
+            transition: all 0.2s ease;
+            position: relative;
+        }
+
+        .egg-tier-card.locked {
+            filter: grayscale(1) opacity(0.5);
+            cursor: not-allowed;
+            pointer-events: none;
+        }
+
+        .egg-tier-card.locked::after {
+            content: '🔒 Lvl Kilitli';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.85);
+            border: 1px solid var(--accent-red);
+            color: var(--accent-red);
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-weight: 700;
+            font-size: 12px;
+            white-space: nowrap;
+        }
+
+        .egg-tier-visual {
+            width: 70px;
+            height: 90px;
+            margin: 0 auto 10px;
+        }
+
+        .egg-tier-title {
+            font-weight: 800;
+            font-size: 14px;
+            margin-bottom: 4px;
+        }
+
+        .egg-tier-desc {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-bottom: 10px;
+            min-height: 32px;
+        }
+
+        /* Marketplace & Inventory grids */
+        .marketplace-grid {
+            display: grid;
+            grid-template-columns: 1.1fr 1fr;
+            gap: 20px;
+        }
+
+        .market-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-height: 320px;
+            overflow-y: auto;
+        }
+
+        .market-item {
+            background: rgba(6, 4, 10, 0.5);
+            border: 1px solid rgba(0, 240, 255, 0.15);
+            border-radius: 12px;
+            padding: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .market-details { display: flex; align-items: center; gap: 10px; }
+        .market-price { font-weight: 700; color: var(--accent-gold); display: flex; align-items: center; gap: 4px; }
+
+        /* Discord Chat Log Console */
+        .discord-log {
+            background-color: #030206;
+            border-top: 1px solid rgba(0, 240, 255, 0.15);
+            padding: 16px 24px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+        }
+
+        .log-entry { display: flex; align-items: flex-start; gap: 12px; animation: logFadeIn 0.25s ease-out; }
+        .log-avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: #130f28;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            color: var(--accent-cyan);
+            border: 1px solid var(--accent-cyan);
+            font-size: 11px;
+            flex-shrink: 0;
+        }
+        .log-avatar.bot { background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple)); color: white; border: none; }
+        .log-content { display: flex; flex-direction: column; }
+        .log-meta { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
+        .log-author { font-weight: 700; color: #d1cbe5; }
+        .log-author.bot { color: var(--accent-cyan); }
+        .bot-badge { background: var(--accent-purple); color: #fff; font-size: 9px; padding: 1px 4px; border-radius: 3px; font-weight: 800; text-transform: uppercase; }
+        .log-time { color: var(--text-muted); font-size: 10px; }
+        .log-message { color: var(--text-primary); line-height: 1.4; }
+        .log-message.success { color: var(--accent-green); }
+        .log-message.error { color: var(--accent-red); }
+
+        .cyber-select {
+            width: 100%;
+            background: rgba(6, 4, 10, 0.8);
+            border: 1px solid var(--border-glow);
+            border-radius: 8px;
+            padding: 10px;
+            color: var(--text-primary);
+            font-family: 'Outfit', sans-serif;
+            font-size: 14px;
+            font-weight: 600;
+            outline: none;
+            cursor: pointer;
+        }
+        .cyber-select option {
+            background-color: var(--bg-secondary);
+            color: var(--text-primary);
+        }
+
+        /* Responsive */
+        @media (max-width: 950px) {
+            .container { grid-template-columns: 1fr; height: auto; min-height: auto; }
+            .sidebar { border-right: none; border-bottom: 1px solid rgba(0, 240, 255, 0.15); }
+            .workspace { grid-template-rows: auto 300px; }
+            .marketplace-grid { grid-template-columns: 1fr; }
+        }
+
+        /* Tooltip and hover enhancements for expanded pet card list */
+        .pet-detail-card {
+            position: relative;
+            cursor: help;
+        }
+
+        .pet-detail-card::after {
+            content: "Değer: " attr(data-value) " CL\AÖzellik: " attr(data-perk);
+            position: absolute;
+            bottom: 105%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(6, 4, 10, 0.98);
+            border: 1px solid var(--accent-cyan);
+            box-shadow: var(--glow-cyan);
+            color: var(--text-primary);
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 11px;
+            white-space: pre-wrap;
+            width: 210px;
+            text-align: center;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.2s, visibility 0.2s;
+            z-index: 100;
+            pointer-events: none;
+        }
+
+        .pet-detail-card:hover::after {
+            opacity: 1;
+            visibility: visible;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Authentication Overlay Screen -->
+    <div class="auth-overlay" id="auth-screen">
+        <div class="auth-card">
+            <!-- Custom CyberLoot Logo image -->
+            <img src="logo.svg" alt="CyberLoot.io Logo" style="width: 130px; height: auto; border-radius: 12px; margin-bottom: 15px; box-shadow: var(--glow-cyan); border: 2px solid var(--accent-cyan);">
+            <h2 style="justify-content: center; margin-bottom: 25px;"><i class="fa-solid fa-shield-halved"></i> CyberLoot.io</h2>
+            
+            <div class="auth-tab-header">
+                <button class="auth-tab-btn active" onclick="switchAuthTab('login')">Giriş Yap</button>
+                <button class="auth-tab-btn" onclick="switchAuthTab('register')">Kayıt Ol</button>
+            </div>
+
+            <!-- Login Form -->
+            <div class="auth-form active" id="login-form">
+                <div class="input-group">
+                    <label class="input-label">Kullanıcı Adı</label>
+                    <input type="text" id="login-user" class="cyber-input" placeholder="Kullanıcı adınız...">
+                </div>
+                <div class="input-group">
+                    <label class="input-label">Şifre</label>
+                    <input type="password" id="login-pass" class="cyber-input" placeholder="Şifreniz...">
+                </div>
+                <button class="btn" style="width: 100%; margin-top: 10px;" onclick="handleLogin()">Giriş Güvenliğini Onayla</button>
+            </div>
+
+            <!-- Register Form -->
+            <div class="auth-form" id="register-form">
+                <div class="input-group">
+                    <label class="input-label">Kullanıcı Adı</label>
+                    <input type="text" id="reg-user" class="cyber-input" placeholder="Yeni kullanıcı adı...">
+                </div>
+                <div class="input-group">
+                    <label class="input-label">Şifre</label>
+                    <input type="password" id="reg-pass" class="cyber-input" placeholder="Güçlü şifre...">
+                </div>
+                <button class="btn btn-purple" style="width: 100%; margin-top: 10px;" onclick="handleRegister()">Yeni Profil Oluştur</button>
+            </div>
+            
+            <p id="auth-error-msg" style="color: var(--accent-red); margin-top: 15px; font-size: 13px; font-weight: 700; display: none;"></p>
+        </div>
+    </div>
+
+    <!-- Main Game Container -->
+    <div class="container">
+        <!-- Sidebar Navigation -->
+        <div class="sidebar">
+            <div>
+                <div class="brand">
+                    <!-- Brand logo image set -->
+                    <img src="logo.svg" class="brand-logo-img" alt="CL Logo">
+                    <span class="brand-title">CyberLoot.io</span>
+                </div>
+
+                <div class="profile-card">
+                    <div class="profile-header">
+                        <div class="avatar"><i class="fa-solid fa-user-ninja"></i></div>
+                        <div class="username-info">
+                            <span class="username" id="sidebar-username">Oyuncu</span>
+                            <div class="user-level-badge" id="sidebar-level">Lvl 1</div>
+                            <div class="iban-display" style="font-size: 11px; color: var(--text-secondary); margin-top: 4px; display: flex; align-items: center; gap: 6px; font-family: 'JetBrains Mono', monospace;">
+                                <span id="sidebar-iban">CL-0000-0000</span>
+                                <i class="fa-regular fa-copy" onclick="copyIBAN()" style="cursor: pointer; color: var(--accent-cyan);" title="Kopyala"></i>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="xp-bar-container">
+                        <div class="xp-bar" id="sidebar-xp-bar"></div>
+                    </div>
+                    <span class="xp-text" id="sidebar-xp-text">0 / 1000 XP</span>
+
+                    <div class="wallet-display">
+                        <div class="wallet-label">Bakiye (CL Coins)</div>
+                        <div class="wallet-amount" id="cash-display">
+                            <i class="fa-solid fa-coins"></i> <span>0</span>
+                        </div>
+                    </div>
+
+                    <div class="luck-badge">
+                        <i class="fa-solid fa-clover"></i>
+                        <span>Ekstra Şans: <strong id="luck-display">+0%</strong></span>
+                    </div>
+                </div>
+
+                <nav class="nav-links">
+                    <button class="nav-btn active" onclick="switchTab('daily-tab', this)">
+                        <i class="fa-solid fa-gift"></i> Günlük Ödül (daily)
+                    </button>
+                    <button class="nav-btn" onclick="switchTab('inventory-tab', this)">
+                        <i class="fa-solid fa-briefcase"></i> Envanterim
+                    </button>
+                    <button class="nav-btn" onclick="switchTab('crypto-tab', this)">
+                        <i class="fa-solid fa-chart-line"></i> Kripto Borsa (crypto)
+                    </button>
+                    <button class="nav-btn" onclick="switchTab('leaderboard-tab', this)">
+                        <i class="fa-solid fa-trophy"></i> Liderlik Tablosu
+                    </button>
+                    <button class="nav-btn" onclick="switchTab('mining-tab', this)">
+                        <i class="fa-solid fa-microchip"></i> Siber Madencilik (mining)
+                    </button>
+                    <button class="nav-btn" onclick="switchTab('gamble-tab', this)">
+                        <i class="fa-solid fa-dice-six"></i> Yazı Tura (flip)
+                    </button>
+                    <button class="nav-btn" onclick="switchTab('roll-tab', this)">
+                        <i class="fa-solid fa-dice"></i> Zar Düellosu (roll)
+                    </button>
+                    <button class="nav-btn" onclick="switchTab('slots-tab', this)">
+                        <i class="fa-solid fa-square-poll-vertical"></i> Siber Slot (slots)
+                    </button>
+                    <button class="nav-btn" onclick="switchTab('crash-tab', this)">
+                        <i class="fa-solid fa-burst"></i> Siber Crash (crash)
+                    </button>
+                    <button class="nav-btn" onclick="switchTab('bj-tab', this)">
+                        <i class="fa-solid fa-diamond"></i> Blackjack (bj)
+                    </button>
+                    <button class="nav-btn" onclick="switchTab('pet-tab', this)">
+                        <i class="fa-solid fa-egg"></i> Kapsül & Pet
+                    </button>
+                    <button class="nav-btn" onclick="switchTab('market-tab', this)">
+                        <i class="fa-solid fa-shop"></i> Pazar & Transfer
+                    </button>
+                </nav>
+            </div>
+
+            <div class="sidebar-footer">
+                CyberLoot.io v2.3
+            </div>
+        </div>
+
+        <!-- Main Workspace -->
+        <div class="workspace">
+            <!-- Panels -->
+            <div class="content-panel">
+                
+                <!-- Tab: Daily Reward -->
+                <div id="daily-tab" class="tab-content active">
+                    <h2><i class="fa-solid fa-gift"></i> Günlük Ödül (daily)</h2>
+                    <div class="cyber-card" style="text-align: center; padding: 45px 20px;">
+                        <p style="color: var(--text-secondary); margin-bottom: 25px; font-size: 16px;">
+                            Günlük ödülünüzü alarak cüzdanınıza <strong>1,000 - 5,000 CL Coins</strong> arası bakiye ve **200 XP** ekleyin!<br>
+                            <span style="font-size: 13px; color: var(--text-muted);">(Test için cooldown 10 saniyedir.)</span>
+                        </p>
+                        <button class="btn btn-cyan" id="daily-btn" onclick="claimDaily()">
+                            <i class="fa-solid fa-gift"></i> Ödülü Al
+                        </button>
+                        <p id="daily-cooldown-text" style="margin-top: 15px; font-size: 14px; color: var(--accent-cyan); font-weight: 600; display: none;">
+                            Tekrar basmak için kalan süre: <span id="cooldown-timer">0</span>s
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Tab: Envanterim -->
+                <div id="inventory-tab" class="tab-content">
+                    <h2><i class="fa-solid fa-briefcase"></i> Envanterim & Pet Geliştirme</h2>
+                    <p style="color: var(--text-secondary); margin-bottom: 20px; font-size: 13px;">
+                        Sahip olduğunuz petlerin seviyelerini yükselterek size sağladıkları pasif bonusları arttırabilirsiniz. (Seviye yükseltme ücreti: Seviye x 15.000 CL Coins)
+                    </p>
+                    <div class="inventory-grid" id="full-inventory-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px;">
+                        <!-- Cards generated by JavaScript -->
+                    </div>
+                </div>
+
+                <!-- Tab: Kripto Borsa -->
+                <div id="crypto-tab" class="tab-content">
+                    <h2><i class="fa-solid fa-chart-line"></i> Kripto Para Borsası (crypto)</h2>
+                    <p style="color: var(--text-secondary); margin-bottom: 20px; font-size: 13px;">
+                        Fiyatlar her 10 saniyede bir güncellenir. Yükselişte satın veya düşüşte toplayarak CL bakiyenizi katlayın!
+                    </p>
+                    <div style="display: grid; grid-template-columns: 1.4fr 1fr; gap: 20px; margin-bottom: 20px;">
+                        <!-- Coin table -->
+                        <div class="cyber-card" style="padding: 15px;">
+                            <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 14px;">
+                                <thead>
+                                    <tr style="border-bottom: 1px solid rgba(255,255,255,0.1); color: var(--text-muted); font-size: 11px; text-transform: uppercase;">
+                                        <th style="padding: 10px 5px;">Coin</th>
+                                        <th style="padding: 10px 5px; text-align: right;">Fiyat (CL)</th>
+                                        <th style="padding: 10px 5px; text-align: right;">Değişim (10s)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="crypto-table-body">
+                                    <!-- Dynamic rows -->
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        <!-- Trading Panel -->
+                        <div class="cyber-card" style="display: flex; flex-direction: column; gap: 15px;">
+                            <h3 style="font-size: 15px; font-weight: 700; color: var(--accent-cyan);">Kripto Al / Sat</h3>
+                            <div class="input-group">
+                                <label class="input-label">Coin Seçin</label>
+                                <select class="cyber-select" id="crypto-trade-select" onchange="updateCryptoTradePanel()"></select>
+                            </div>
+                            <div class="input-group">
+                                <label class="input-label">Miktar</label>
+                                <input type="number" id="crypto-trade-amount" class="cyber-input" placeholder="Miktar girin..." min="1">
+                            </div>
+                            <div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--text-secondary); margin-bottom: 5px;">
+                                <span>Portföyünüzde: <strong id="crypto-owned-display">0</strong></span>
+                            </div>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                                <button class="btn btn-cyan" onclick="buyCrypto()">Satın Al</button>
+                                <button class="btn btn-purple" onclick="sellCrypto()">Sat</button>
+                            </div>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                                <button class="btn btn-outline" style="padding: 6px; font-size: 11px;" onclick="buyMaxCrypto()">Maks Al</button>
+                                <button class="btn btn-outline" style="padding: 6px; font-size: 11px;" onclick="sellAllCrypto()">Hepsini Sat</button>
+                            </div>
+                        </div>
+                        
+                        <!-- Portfolio Panel -->
+                        <div class="cyber-card" style="margin-top: 15px;">
+                            <h3 style="font-size: 13px; font-weight: 700; color: var(--accent-purple); margin-top: 0; margin-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 5px;">
+                                <i class="fa-solid fa-wallet"></i> Kripto Cüzdanınız (Portföy)
+                            </h3>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; text-align: center; font-size: 11px;">
+                                <div style="background: rgba(0,0,0,0.2); padding: 8px; border-radius: 8px; border-left: 2px solid var(--accent-cyan);">
+                                    <span style="color:var(--text-muted); display:block; font-size:9px;">LootCoin (LTC)</span>
+                                    <strong id="portfolio-ltc" style="color:var(--text-primary);">0 LTC</strong>
+                                    <span id="portfolio-ltc-val" style="display:block; color:var(--accent-cyan); font-size:9px; margin-top:2px;">0 CL</span>
+                                </div>
+                                <div style="background: rgba(0,0,0,0.2); padding: 8px; border-radius: 8px; border-left: 2px solid var(--accent-purple);">
+                                    <span style="color:var(--text-muted); display:block; font-size:9px;">CyberElon (CELN)</span>
+                                    <strong id="portfolio-celn" style="color:var(--text-primary);">0 CELN</strong>
+                                    <span id="portfolio-celn-val" style="display:block; color:var(--accent-purple); font-size:9px; margin-top:2px;">0 CL</span>
+                                </div>
+                                <div style="background: rgba(0,0,0,0.2); padding: 8px; border-radius: 8px; border-left: 2px solid var(--accent-gold);">
+                                    <span style="color:var(--text-muted); display:block; font-size:9px;">RigToken (RGT)</span>
+                                    <strong id="portfolio-rgt" style="color:var(--text-primary);">0 RGT</strong>
+                                    <span id="portfolio-rgt-val" style="display:block; color:var(--accent-gold); font-size:9px; margin-top:2px;">0 CL</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab: Liderlik Tablosu -->
+                <div id="leaderboard-tab" class="tab-content">
+                    <h2><i class="fa-solid fa-trophy"></i> Canlı Liderlik Tablosu</h2>
+                    <p style="color: var(--text-secondary); margin-bottom: 20px; font-size: 13px;">
+                        Tüm kayıtlı oyuncuların toplam serveti (Nakit + Kripto + Rig + Pet değeri) canlı olarak sıralanır.
+                    </p>
+
+                    <div class="cyber-card" style="overflow: hidden; padding: 0;">
+                        <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+                            <thead>
+                                <tr style="background: rgba(188, 19, 254, 0.15); border-bottom: 2px solid var(--accent-purple);">
+                                    <th style="padding: 12px 16px; text-align: left; color: var(--accent-gold); font-weight: 800; width: 50px;">#</th>
+                                    <th style="padding: 12px 16px; text-align: left; color: var(--text-primary); font-weight: 700;">Oyuncu</th>
+                                    <th style="padding: 12px 16px; text-align: center; color: var(--text-primary); font-weight: 700;">Seviye</th>
+                                    <th style="padding: 12px 16px; text-align: right; color: var(--accent-green); font-weight: 700;">Toplam Servet</th>
+                                </tr>
+                            </thead>
+                            <tbody id="leaderboard-body">
+                                <tr><td colspan="4" style="padding: 40px; text-align: center; color: var(--text-muted);">Sunucuya bağlanılıyor...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div style="margin-top: 15px; padding: 10px 15px; background: rgba(0,240,255,0.05); border: 1px solid rgba(0,240,255,0.1); border-radius: 10px; font-size: 11px; color: var(--text-muted);">
+                        <i class="fa-solid fa-circle-info"></i> Liderlik tablosu her 10 saniyede otomatik güncellenir. Toplam servet = Nakit + Kripto Portföy Değeri + Rig Yatırımları + Pet Koleksiyonu + Donanım
+                    </div>
+                </div>
+
+                <!-- Tab: Pasif Madencilik -->
+                <div id="mining-tab" class="tab-content">
+                    <h2><i class="fa-solid fa-microchip"></i> Siber Madencilik (mining)</h2>
+                    <p style="color: var(--text-secondary); margin-bottom: 20px; font-size: 13px;">
+                        Madencilik Rigleri satın alarak arka planda sürekli pasif bakiye (CL Coins) elde edin.
+                    </p>
+                    
+                    <div class="cyber-card" style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; border-left: 4px solid var(--accent-purple);">
+                        <div>
+                            <span style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); display: block; font-weight:700;">Pasif Gelir Akışı</span>
+                            <span style="font-size: 24px; font-weight: 800; color: var(--accent-purple); display: flex; align-items: center; gap: 6px;">
+                                <i class="fa-solid fa-bolt"></i> +<span id="mining-cps-display">0</span> CL / Saniye
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="egg-tier-container" id="mining-rigs-container">
+                        <!-- Rig cards generated by JavaScript -->
+                    </div>
+                </div>
+
+                <!-- Tab: Coin Flip -->
+                <div id="gamble-tab" class="tab-content">
+                    <h2><i class="fa-solid fa-dice-six"></i> Yazı Tura Kumarı (flip)</h2>
+                    <div style="display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px;">
+                        <div class="cyber-card">
+                            <div class="input-group">
+                                <label class="input-label">Bahis Miktarı (CL Coins)</label>
+                                <div style="display: grid; grid-template-columns: 1fr auto; gap: 10px; margin-bottom: 12px;">
+                                    <input type="number" id="gamble-amount" class="cyber-input" placeholder="Miktar girin..." min="1">
+                                    <button class="btn btn-outline" onclick="allInGamble('gamble-amount')">All-In</button>
+                                </div>
+                            </div>
+
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 20px;">
+                                <button class="btn" onclick="playGamble('Heads')">
+                                    <i class="fa-solid fa-coins"></i> Yazı Oyna
+                                </button>
+                                <button class="btn btn-cyan" onclick="playGamble('Tails')">
+                                    <i class="fa-solid fa-circle"></i> Tura Oyna
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="coin-wrapper" style="display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(6, 4, 10, 0.4); border-radius: 16px; border: 1px dashed var(--border-glow); padding: 30px;">
+                            <div class="coin" id="coin-element" style="width: 100px; height: 100px; background: radial-gradient(circle, var(--accent-gold) 0%, #b87b00 100%); border-radius: 50%; border: 5px solid #ffe885; box-shadow: var(--glow-gold); display: flex; align-items: center; justify-content: center; font-size: 40px; color: #fff; transition: transform 1.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);">
+                                <i class="fa-solid fa-question"></i>
+                            </div>
+                            <div class="coin-label" id="coin-result-label" style="margin-top: 15px; font-weight: 700; font-size: 15px;">Para Çevrilmeye Hazır</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab: Dice Duel (roll) -->
+                <div id="roll-tab" class="tab-content">
+                    <h2><i class="fa-solid fa-dice"></i> Siber Zar Düellosu (roll)</h2>
+                    <div style="display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px;">
+                        <div class="cyber-card">
+                            <p style="color: var(--text-secondary); margin-bottom: 12px; font-size: 13px;">
+                                Bahsinizi yatırın, zardan çıkacak sayının **50'den büyük mü** yoksa **küçük mü** olacağını tahmin edin!
+                            </p>
+                            
+                            <div class="input-group">
+                                <label class="input-label">Tahmininizi Seçin</label>
+                                <div class="dice-toggle-group">
+                                    <button class="dice-toggle-btn active" id="dice-pred-high" onclick="setDicePrediction('high')">50'den Büyük</button>
+                                    <button class="dice-toggle-btn" id="dice-pred-low" onclick="setDicePrediction('low')">50'den Küçük</button>
+                                </div>
+                            </div>
+
+                            <div class="input-group">
+                                <label class="input-label">Bahis Miktarı (CL Coins)</label>
+                                <div style="display: grid; grid-template-columns: 1fr auto; gap: 10px; margin-bottom: 12px;">
+                                    <input type="number" id="roll-amount" class="cyber-input" placeholder="Miktar girin..." min="1">
+                                    <button class="btn btn-outline" onclick="allInGamble('roll-amount')">All-In</button>
+                                </div>
+                            </div>
+
+                            <button class="btn btn-purple" style="width: 100%; margin-top: 10px;" onclick="playDiceDuel()">
+                                <i class="fa-solid fa-dice"></i> Zarları At!
+                            </button>
+                        </div>
+
+                        <div class="dice-roller-visual">
+                            <div class="dice-box" id="dice-element">?</div>
+                            <div style="text-align: center;">
+                                <span style="display: block; font-size: 11px; color: var(--text-muted); text-transform: uppercase;">Sonuç</span>
+                                <strong style="font-size: 16px; color: var(--accent-cyan);" id="dice-result-label">Zar Bekleniyor</strong>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab: Slots -->
+                <div id="slots-tab" class="tab-content">
+                    <h2><i class="fa-solid fa-square-poll-vertical"></i> Siber Slot Makinesi (slots)</h2>
+                    <div style="display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px;">
+                        <div class="cyber-card">
+                            <p style="color: var(--text-secondary); margin-bottom: 12px; font-size: 13px;">
+                                🎰 3 Aynı Neon Sembol: **5 Kat Bakiye!**<br>
+                                🍒 2 Aynı Neon Sembol: **2 Kat Bakiye!**
+                            </p>
+                            <div class="input-group">
+                                <label class="input-label">Bahis Miktarı (CL Coins)</label>
+                                <div style="display: grid; grid-template-columns: 1fr auto; gap: 10px; margin-bottom: 12px;">
+                                    <input type="number" id="slots-amount" class="cyber-input" placeholder="Miktar girin..." min="1">
+                                    <button class="btn btn-outline" onclick="allInGamble('slots-amount')">All-In</button>
+                                </div>
+                            </div>
+
+                            <button class="btn btn-cyan" style="width: 100%; margin-top: 10px;" onclick="playSlots()">
+                                <i class="fa-solid fa-rotate"></i> Slot Kolunu Çek!
+                            </button>
+                        </div>
+
+                        <div style="text-align: center;">
+                            <div class="slots-visual-container">
+                                <div class="slot-reel" id="reel-1">🍒</div>
+                                <div class="slot-reel" id="reel-2">🍋</div>
+                                <div class="slot-reel" id="reel-3">7️⃣</div>
+                            </div>
+                            <strong style="font-size: 16px; color: var(--accent-purple);" id="slots-result-label">Şansını Dene!</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab: Hacker Crash -->
+                <div id="crash-tab" class="tab-content">
+                    <h2><i class="fa-solid fa-burst"></i> Hacker Firewall Escape (crash)</h2>
+                    <div style="display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px;">
+                        <div class="cyber-card" style="display: flex; flex-direction: column; gap: 15px;">
+                            <p style="color: var(--text-secondary); font-size: 13px;">
+                                Veri tabanına sızın! Çarpan yükselirken firewall sizi yakalamadan <strong>"Veriyi Al ve Kaç"</strong> butonuna basın. Yakalanırsanız tüm bahsi kaybedersiniz!
+                            </p>
+                            <div class="input-group">
+                                <label class="input-label">Bahis Miktarı (CL Coins)</label>
+                                <div style="display: grid; grid-template-columns: 1fr auto; gap: 10px; margin-bottom: 12px;">
+                                    <input type="number" id="crash-amount" class="cyber-input" placeholder="Bahis miktarı..." min="1">
+                                    <button class="btn btn-outline" onclick="allInGamble('crash-amount')">All-In</button>
+                                </div>
+                            </div>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                                <button class="btn btn-purple" id="crash-start-btn" onclick="startCrash()">Sızmayı Başlat</button>
+                                <button class="btn btn-cyan" id="crash-cashout-btn" disabled onclick="cashoutCrash()">Veriyi Al & Kaç</button>
+                            </div>
+                        </div>
+                        
+                        <div style="text-align: center; display: flex; flex-direction: column; justify-content: center; background: rgba(6, 4, 10, 0.6); border-radius: 16px; border: 1px dashed var(--border-glow); padding: 30px; min-height: 220px; position: relative; overflow: hidden;">
+                            <canvas id="crash-canvas" style="position: absolute; top:0; left:0; width:100%; height:100%; opacity:0.15; pointer-events:none;"></canvas>
+                            <div style="position: relative; z-index: 1;">
+                                <span style="display: block; font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing:1px; margin-bottom:5px;">Sızıntı Boyutu / Çarpan</span>
+                                <div id="crash-multiplier" style="font-size: 56px; font-weight: 800; font-family: 'JetBrains Mono', monospace; color: var(--accent-cyan); text-shadow: var(--glow-cyan); transition: color 0.1s;">1.00x</div>
+                                <strong id="crash-status-label" style="font-size: 14px; color: var(--text-secondary); margin-top: 10px; display: block;">Bağlantı Bekleniyor...</strong>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab: Blackjack -->
+                <div id="bj-tab" class="tab-content">
+                    <h2><i class="fa-solid fa-diamond"></i> Siber Blackjack (bj)</h2>
+                    <div class="blackjack-table">
+                        <!-- Dealer -->
+                        <div>
+                            <div class="bj-section-title">Krupiye (Kasa) - <span id="bj-dealer-score">0</span></div>
+                            <div class="cards-area" id="bj-dealer-cards"></div>
+                        </div>
+
+                        <!-- Player -->
+                        <div>
+                            <div class="bj-section-title">Kartlarınız - <span id="bj-player-score">0</span></div>
+                            <div class="cards-area" id="bj-player-cards"></div>
+                        </div>
+
+                        <!-- Controls -->
+                        <div style="display: flex; gap: 15px; align-items: center; justify-content: space-between; border-top: 1px dashed rgba(255,255,255,0.05); padding-top: 15px;">
+                            <div style="display: flex; gap: 10px; align-items: center;">
+                                <input type="number" id="bj-amount" class="cyber-input" style="width: 130px;" placeholder="Bahis..." min="1">
+                                <button class="btn btn-outline" onclick="allInGamble('bj-amount')">All</button>
+                                <button class="btn btn-purple" id="bj-start-btn" onclick="startBlackjack()">Oyunu Başlat</button>
+                            </div>
+                            <div style="display: flex; gap: 10px;">
+                                <button class="btn" id="bj-hit-btn" disabled onclick="hitBlackjack()">Kart Al</button>
+                                <button class="btn btn-cyan" id="bj-stand-btn" disabled onclick="standBlackjack()">Kal</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab: Pet Hatching -->
+                <div id="pet-tab" class="tab-content">
+                    <h2><i class="fa-solid fa-egg"></i> Kapsül Aç & Pet Sistemi</h2>
+                    <div style="display: flex; flex-direction: column; gap: 20px;">
+                        
+                        <!-- Tiered eggs -->
+                        <div class="egg-tier-container">
+                            <!-- Bronze Egg -->
+                            <div class="egg-tier-card" id="egg-bronze" title="Çıkabilecek Petler:&#10;• Common (%70): Tilki 🦊, Tavşan 🐰, Rakun 🦝, Hamster 🐹&#10;• Rare (%30): Kedi 🐱, Panda 🐼, Koala 🐨, Baykuş 🦉">
+                                <div class="egg-tier-visual">
+                                    <svg class="egg-svg" viewBox="0 0 100 120">
+                                        <path d="M50,10 C20,10 5,60 5,85 C5,105 25,115 50,115 C75,115 95,105 95,85 C95,60 80,10 50,10 Z" fill="#b07d62"/>
+                                    </svg>
+                                </div>
+                                <div class="egg-tier-title">Bronz Kapsül</div>
+                                <div class="egg-tier-desc">Fiyat: 5.000 CL Coins<br>Gereksinim: Seviye 1+<br>İçerik: Common (%70) & Rare (%30)<br><span style="font-size:9px; color:var(--accent-cyan);">(Detaylar için üstüne gel)</span></div>
+                                <button class="btn btn-outline" style="width:100%;" onclick="hatchEgg('bronze')">Aç</button>
+                            </div>
+
+                            <!-- Silver Egg -->
+                            <div class="egg-tier-card" id="egg-silver" title="Çıkabilecek Petler:&#10;• Rare (%75): Kedi 🐱, Panda 🐼, Koala 🐨, Baykuş 🦉&#10;• Epic (%25): Ejderha 🐉, Aslan 🦁, Kaplan 🐯, Tekboynuz 🦄">
+                                <div class="egg-tier-visual">
+                                    <svg class="egg-svg" viewBox="0 0 100 120">
+                                        <path d="M50,10 C20,10 5,60 5,85 C5,105 25,115 50,115 C75,115 95,105 95,85 C95,60 80,10 50,10 Z" fill="#9e9e9e"/>
+                                    </svg>
+                                </div>
+                                <div class="egg-tier-title">Gümüş Kapsül</div>
+                                <div class="egg-tier-desc">Fiyat: 25.000 CL Coins<br>Gereksinim: Seviye 5+<br>İçerik: Rare (%75) & Epic (%25)<br><span style="font-size:9px; color:var(--accent-cyan);">(Detaylar için üstüne gel)</span></div>
+                                <button class="btn btn-outline" style="width:100%;" id="btn-silver-egg" onclick="hatchEgg('silver')">Aç</button>
+                            </div>
+
+                            <!-- Platinum Egg -->
+                            <div class="egg-tier-card" id="egg-platinum" title="Çıkabilecek Petler:&#10;• Epic (%80): Ejderha 🐉, Aslan 🦁, Kaplan 🐯, Tekboynuz 🦄&#10;• Mythic (%20): Anka 🔥, Fırtına Kurdu ⚡, Void Ejderi 🌌, Kozmik Kaplan 🪐">
+                                <div class="egg-tier-visual">
+                                    <svg class="egg-svg" viewBox="0 0 100 120">
+                                        <path d="M50,10 C20,10 5,60 5,85 C5,105 25,115 50,115 C75,115 95,105 95,85 C95,60 80,10 50,10 Z" fill="url(#platEgg)"/>
+                                        <defs>
+                                            <linearGradient id="platEgg" x1="0%" y1="0%" x2="100%" y2="100%">
+                                                <stop offset="0%" stop-color="#e0e0e0"/>
+                                                <stop offset="50%" stop-color="#00f0ff"/>
+                                                <stop offset="100%" stop-color="#bc13fe"/>
+                                            </linearGradient>
+                                        </defs>
+                                    </svg>
+                                </div>
+                                <div class="egg-tier-title">Platin Kapsül</div>
+                                <div class="egg-tier-desc">Fiyat: 100.000 CL Coins<br>Gereksinim: Seviye 10+<br>İçerik: Epic (%80) & Mistik (%20)<br><span style="font-size:9px; color:var(--accent-cyan);">(Detaylar için üstüne gel)</span></div>
+                                <button class="btn btn-outline" style="width:100%;" id="btn-platinum-egg" onclick="hatchEgg('platinum')">Aç</button>
+                            </div>
+                        </div>
+
+                        <!-- Pet Inventory -->
+                        <div class="cyber-card" style="display: flex; flex-direction: column;">
+                            <h3 style="font-size: 16px; font-weight: 700; margin-bottom: 12px; color: var(--text-primary);">
+                                <i class="fa-solid fa-paw" style="color: var(--accent-cyan)"></i> Envanteriniz
+                            </h3>
+                            <div style="overflow-y: auto; flex-grow: 1; max-height: 200px;">
+                                <div class="inventory-grid" id="inventory-container"></div>
+                                <p id="empty-inventory-text" style="color: var(--text-muted); text-align: center; margin-top: 20px; font-size: 13px;">
+                                    Henüz hiç petiniz yok. Kapsül açarak pet kazanın!
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab: Marketplace & Transfer -->
+                <div id="market-tab" class="tab-content">
+                    <h2><i class="fa-solid fa-shop"></i> Siber Ticaret Pazarı & Transfer</h2>
+                    <div class="marketplace-grid">
+                        <div class="cyber-card" style="display: flex; flex-direction: column; gap: 15px;">
+                            <h3 style="font-size: 15px; font-weight: 700; color: var(--accent-cyan);">Pazarda Pet Sat</h3>
+                            <div class="input-group">
+                                <label class="input-label">Satılacak Pet Seçin</label>
+                                <select class="cyber-select" id="market-sell-pet-select"></select>
+                            </div>
+                            <div class="input-group">
+                                <label class="input-label">Satış Fiyatı (CL Coins)</label>
+                                <input type="number" id="market-sell-price" class="cyber-input" placeholder="Fiyat girin..." min="1">
+                            </div>
+                            <button class="btn btn-cyan" onclick="listPetOnMarket()">
+                                <i class="fa-solid fa-tags"></i> Pazara Koy & Listele
+                            </button>
+
+                            <hr style="border: 0; border-top: 1px dashed rgba(100,92,143,0.3); margin: 10px 0;">
+
+                            <h3 style="font-size: 15px; font-weight: 700; color: var(--accent-purple);">Para Transferi (IBAN)</h3>
+                            <div class="transfer-panel">
+                                <div class="input-group">
+                                    <label class="input-label">Alıcı Hesap No (IBAN)</label>
+                                    <input type="text" id="transfer-recipient" class="cyber-input" placeholder="CL-XXXX-XXXX...">
+                                </div>
+                                <div class="input-group">
+                                    <label class="input-label">Gönderilecek Miktar (CL Coins)</label>
+                                    <input type="number" id="transfer-amount" class="cyber-input" placeholder="Miktar..." min="1">
+                                </div>
+                                <button class="btn btn-purple" style="width: 100%;" onclick="sendMoneyTransfer()">
+                                    <i class="fa-solid fa-paper-plane"></i> Bakiye Gönder
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Marketplace Listings -->
+                        <div class="cyber-card">
+                            <h3 style="font-size: 15px; font-weight: 700; margin-bottom: 12px; color: var(--accent-gold);">
+                                <i class="fa-solid fa-globe"></i> Küresel Pazar İlanları
+                            </h3>
+                            <div class="market-list" id="market-listings-container"></div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Bot Console Chat Logs -->
+            <div class="discord-log" id="log-terminal">
+                <div class="log-entry">
+                    <div class="log-avatar bot">CL</div>
+                    <div class="log-content">
+                        <div class="log-meta">
+                            <span class="log-author bot">CyberLoot.io</span>
+                            <span class="bot-badge">System</span>
+                            <span class="log-time">Şimdi</span>
+                        </div>
+                        <div class="log-message">
+                            Siber ağa başarıyla bağlanıldı. **CyberLoot.io** ticaret evrenine hoş geldin!
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const socket = io();
+        
+        socket.on('cryptoUpdate', (prices) => {
+            cryptoPrices = prices;
+            renderCryptoExchange();
+            if (document.getElementById('crypto-tab').style.display === 'block') {
+                updateCryptoTradePanel();
+            }
+        });
+
+        socket.on('transferReceived', (data) => {
+            if (currentUser === data.recipientUsername) {
+                gameState.cash += data.amount;
+                playSynthSound('win');
+                triggerFlashEffect('win');
+                logToTerminal('CyberLoot.io', `💸 **Canlı Transfer Alındı:** ${data.sender} size **${formatNumber(data.amount)}** CL gönderdi!`, true, 'success');
+                updateUI();
+                saveGame();
+            }
+        });
+
+        socket.on('leaderboardUpdate', (board) => {
+            renderLeaderboard(board);
+        });
+
+        // Synthesizing sound effects with HTML5 Web Audio API
+        const playSynthSound = (type) => {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                
+                if (type === 'win') {
+                    osc.frequency.setValueAtTime(523.25, ctx.currentTime);
+                    osc.frequency.setValueAtTime(659.25, ctx.currentTime + 0.1);
+                    osc.frequency.setValueAtTime(783.99, ctx.currentTime + 0.2);
+                    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.35);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.35);
+                } else if (type === 'lose') {
+                    osc.frequency.setValueAtTime(220, ctx.currentTime);
+                    osc.frequency.setValueAtTime(147, ctx.currentTime + 0.15);
+                    gain.gain.setValueAtTime(0.12, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.4);
+                } else if (type === 'hatch') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(440, ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.5);
+                    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.6);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.6);
+                } else if (type === 'click') {
+                    osc.frequency.setValueAtTime(900, ctx.currentTime);
+                    gain.gain.setValueAtTime(0.03, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.05);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.05);
+                }
+            } catch (e) {
+                console.log("Audio ctx issue", e);
+            }
+        };
+
+        // Helper function to format numbers
+        function formatNumber(num) {
+            if (num === undefined || num === null || isNaN(num)) return '0';
+            return Number(num).toLocaleString('tr-TR');
+        }
+
+        // Helper function for all-in bet
+        function allInGamble(inputId) {
+            playSynthSound('click');
+            const input = document.getElementById(inputId);
+            if (input) {
+                input.value = gameState.cash;
+            }
+        }
+
+        // Helper function to log events to the chatbot terminal
+        function logToTerminal(author, message, isBot = true, type = '') {
+            const terminal = document.getElementById('log-terminal');
+            if (!terminal) return;
+
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            
+            const avatar = document.createElement('div');
+            avatar.className = `log-avatar ${isBot ? 'bot' : ''}`;
+            avatar.innerText = isBot ? 'CL' : author.substring(0, 2).toUpperCase();
+
+            const content = document.createElement('div');
+            content.className = 'log-content';
+
+            const meta = document.createElement('div');
+            meta.className = 'log-meta';
+            
+            const authorSpan = document.createElement('span');
+            authorSpan.className = `log-author ${isBot ? 'bot' : ''}`;
+            authorSpan.innerText = author;
+
+            const timeSpan = document.createElement('span');
+            timeSpan.className = 'log-time';
+            timeSpan.innerText = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+            meta.appendChild(authorSpan);
+            if (isBot) {
+                const badge = document.createElement('span');
+                badge.className = 'bot-badge';
+                badge.innerText = 'System';
+                meta.appendChild(badge);
+            }
+            meta.appendChild(timeSpan);
+
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `log-message ${type}`;
+            
+            // Simple markdown parsing for bold text
+            let parsedMessage = message;
+            parsedMessage = parsedMessage.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+            messageDiv.innerHTML = parsedMessage;
+
+            content.appendChild(meta);
+            content.appendChild(messageDiv);
+            entry.appendChild(avatar);
+            entry.appendChild(content);
+
+            terminal.appendChild(entry);
+            terminal.scrollTop = terminal.scrollHeight;
+        }
+
+        // Game State structure
+        let currentUser = null;
+        let gameState = {
+            cash: 10000,
+            iban: '',
+            level: 1,
+            xp: 0,
+            lastDailyTime: 0,
+            crypto: { ltc: 0, celn: 0, rgt: 0 },
+            mining: { bronze: 0, silver: 0, platinum: 0, quantum: 0 },
+            pets: {
+                fox: { name: 'Sıradan Tilki', emoji: '🦊', count: 0, level: 1, rarity: 'common', value: 2000, customName: '', equippedGear: '' },
+                rabbit: { name: 'Sıradan Tavşan', emoji: '🐰', count: 0, level: 1, rarity: 'common', value: 2000, customName: '', equippedGear: '' },
+                raccoon: { name: 'Sıradan Rakun', emoji: '🦝', count: 0, level: 1, rarity: 'common', value: 2000, customName: '', equippedGear: '' },
+                hamster: { name: 'Sıradan Hamster', emoji: '🐹', count: 0, level: 1, rarity: 'common', value: 2000, customName: '', equippedGear: '' },
+                cat: { name: 'Nadir Kedi', emoji: '🐱', count: 0, level: 1, rarity: 'rare', value: 8000, customName: '', equippedGear: '' },
+                panda: { name: 'Nadir Panda', emoji: '🐼', count: 0, level: 1, rarity: 'rare', value: 8000, customName: '', equippedGear: '' },
+                koala: { name: 'Nadir Koala', emoji: '🐨', count: 0, level: 1, rarity: 'rare', value: 8000, customName: '', equippedGear: '' },
+                owlet: { name: 'Nadir Baykuş', emoji: '🦉', count: 0, level: 1, rarity: 'rare', value: 8000, customName: '', equippedGear: '' },
+                dragon: { name: 'Epik Ejderha', emoji: '🐉', count: 0, level: 1, rarity: 'epic', value: 35000, customName: '', equippedGear: '' },
+                lion: { name: 'Epik Aslan', emoji: '🦁', count: 0, level: 1, rarity: 'epic', value: 35000, customName: '', equippedGear: '' },
+                tiger: { name: 'Epik Kaplan', emoji: '🐯', count: 0, level: 1, rarity: 'epic', value: 35000, customName: '', equippedGear: '' },
+                unicorn: { name: 'Epik Tekboynuz', emoji: '🦄', count: 0, level: 1, rarity: 'epic', value: 35000, customName: '', equippedGear: '' },
+                phoenix: { name: 'Mistik Anka', emoji: '🔥', count: 0, level: 1, rarity: 'mythic', value: 150000, customName: '', equippedGear: '' },
+                thunderwolf: { name: 'Mistik Fırtına Kurdu', emoji: '⚡', count: 0, level: 1, rarity: 'mythic', value: 150000, customName: '', equippedGear: '' },
+                voiddragon: { name: 'Mistik Void Ejderi', emoji: '🌌', count: 0, level: 1, rarity: 'mythic', value: 150000, customName: '', equippedGear: '' },
+                cosmictiger: { name: 'Mistik Kozmik Kaplan', emoji: '🪐', count: 0, level: 1, rarity: 'mythic', value: 150000, customName: '', equippedGear: '' }
+            }
+        };
+
+        let cooldownInterval = null;
+        let dicePrediction = 'high';
+
+        const petGears = {
+            visor: { name: 'Neon Gözlük', icon: '🕶️', price: 10000, bonus: 5 },
+            thrusters: { name: 'Roket Çantası', icon: '🎒', price: 25000, bonus: 12 },
+            shield: { name: 'Holo Kalkan', icon: '🛡️', price: 60000, bonus: 20 },
+            neural: { name: 'Yapay Zeka Çipi', icon: '🧠', price: 150000, bonus: 35 }
+        };
+
+        // Blackjack Game Variables
+        let bjBet = 0;
+        let bjDeck = [];
+        let bjPlayerHand = [];
+        let bjDealerHand = [];
+        let bjActive = false;
+
+        // Simulated Marketplace listings
+        let globalMarketListings = [
+            { id: 1, seller: 'NullPointer', petKey: 'fox', petName: 'Sıradan Tilki', emoji: '🦊', price: 4200, rarity: 'common' },
+            { id: 2, seller: 'CyberRunner', petKey: 'cat', petName: 'Nadir Kedi', emoji: '🐱', price: 12500, rarity: 'rare' },
+            { id: 3, seller: 'NeoNinja', petKey: 'dragon', petName: 'Epik Ejderha', emoji: '🐉', price: 45000, rarity: 'epic' }
+        ];
+
+        // 1. Auth tab switching
+        function switchAuthTab(tab) {
+            playSynthSound('click');
+            document.querySelectorAll('.auth-tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.auth-form').forEach(form => form.classList.remove('active'));
+            document.getElementById('auth-error-msg').style.display = 'none';
+
+            if (tab === 'login') {
+                document.querySelector('[onclick="switchAuthTab(\'login\')"]').classList.add('active');
+                document.getElementById('login-form').classList.add('active');
+            } else {
+                document.querySelector('[onclick="switchAuthTab(\'register\')"]').classList.add('active');
+                document.getElementById('register-form').classList.add('active');
+            }
+        }
+
+        // Register action
+        function handleRegister() {
+            const user = document.getElementById('reg-user').value.trim();
+            const pass = document.getElementById('reg-pass').value.trim();
+            const errorText = document.getElementById('auth-error-msg');
+
+            if (!user || !pass) {
+                errorText.innerText = "Lütfen tüm alanları doldurun!";
+                errorText.style.display = 'block';
+                playSynthSound('lose');
+                return;
+            }
+
+            socket.emit('register', { username: user, password: pass }, (res) => {
+                if (!res.success) {
+                    errorText.innerText = res.message;
+                    errorText.style.display = 'block';
+                    playSynthSound('lose');
+                    return;
+                }
+                playSynthSound('win');
+                currentUser = user;
+                gameState = res.state;
+                document.getElementById('auth-screen').style.display = 'none';
+                loadGameUI();
+            });
+        }
+
+        // Login action
+        function handleLogin() {
+            const user = document.getElementById('login-user').value.trim();
+            const pass = document.getElementById('login-pass').value.trim();
+            const errorText = document.getElementById('auth-error-msg');
+
+            if (!user || !pass) {
+                errorText.innerText = "Lütfen tüm alanları doldurun!";
+                errorText.style.display = 'block';
+                playSynthSound('lose');
+                return;
+            }
+
+            socket.emit('login', { username: user, password: pass }, (res) => {
+                if (!res.success) {
+                    errorText.innerText = res.message;
+                    errorText.style.display = 'block';
+                    playSynthSound('lose');
+                    return;
+                }
+                playSynthSound('win');
+                currentUser = user;
+                gameState = res.state;
+                document.getElementById('auth-screen').style.display = 'none';
+                loadGameUI();
+            });
+        }
+
+        function loadGameUI() {
+            document.getElementById('sidebar-username').innerText = currentUser;
+            document.getElementById('sidebar-iban').innerText = gameState.iban || 'CL-0000-0000';
+            updateUI();
+            updateInventoryUI();
+            updateInventoryTabUI();
+            checkDailyCooldown();
+            renderMarketListings();
+            updateMarketSellDropdown();
+            initCryptoExchange();
+            renderMiningRigs();
+
+            logToTerminal('CyberLoot.io', `🔑 **Güvenlik anahtarı doğrulandı.** Hoş geldin, **${currentUser}**! Başlangıç bakiyen: **${formatNumber(gameState.cash)}** CL Coins.`, true, 'success');
+        }
+
+        function saveGame() {
+            if (!currentUser) return;
+            socket.emit('saveState', gameState);
+        }
+
+        // XP & Level Mechanics
+        function gainXP(amount) {
+            gameState.xp += amount;
+            const xpNeeded = gameState.level * 1000;
+            if (gameState.xp >= xpNeeded) {
+                gameState.xp -= xpNeeded;
+                gameState.level++;
+                logToTerminal('CyberLoot.io', `⚡ **SEVİYE ATLADIN!** Yeni seviyen: **Seviye ${gameState.level}**! 🎉`, true, 'success');
+                playSynthSound('win');
+            }
+            saveGame();
+            updateUI();
+        }
+
+        // Update Wallet, Level, XP & Stats
+        function updateUI() {
+            document.querySelector('#cash-display span').innerText = formatNumber(gameState.cash);
+            document.getElementById('sidebar-level').innerText = `Lvl ${gameState.level}`;
+            document.getElementById('sidebar-iban').innerText = gameState.iban || 'CL-0000-0000';
+            
+            const xpNeeded = gameState.level * 1000;
+            const pct = Math.min(100, (gameState.xp / xpNeeded) * 100);
+            document.getElementById('sidebar-xp-bar').style.width = `${pct}%`;
+            document.getElementById('sidebar-xp-text').innerText = `${gameState.xp} / ${xpNeeded} XP`;
+
+            // Calculate active luck modifier
+            let maxBonus = 0;
+            if (gameState.pets.fox && gameState.pets.fox.count > 0) {
+                const foxLvl = gameState.pets.fox.level || 1;
+                maxBonus = 5 + (foxLvl - 1) * 1; // Show Fox win rate bonus
+            } else if (gameState.pets.common && gameState.pets.common.count > 0) {
+                // Fallback for old unmigrated accounts
+                const foxLvl = gameState.pets.common.level || 1;
+                maxBonus = 5 + (foxLvl - 1) * 1;
+            }
+            document.getElementById('luck-display').innerText = `+${maxBonus}%`;
+
+            // Update Egg Card Locks based on level
+            const eggSilver = document.getElementById('egg-silver');
+            const eggPlatinum = document.getElementById('egg-platinum');
+            const btnSilver = document.getElementById('btn-silver-egg');
+            const btnPlatinum = document.getElementById('btn-platinum-egg');
+
+            if (gameState.level >= 5) {
+                eggSilver.classList.remove('locked');
+                if (btnSilver) btnSilver.disabled = false;
+            } else {
+                eggSilver.classList.add('locked');
+                if (btnSilver) btnSilver.disabled = true;
+            }
+
+            if (gameState.level >= 10) {
+                eggPlatinum.classList.remove('locked');
+                if (btnPlatinum) btnPlatinum.disabled = false;
+            } else {
+                eggPlatinum.classList.add('locked');
+                if (btnPlatinum) btnPlatinum.disabled = true;
+            }
+
+            // Refresh dedicated Inventory tab rendering if loaded
+            updateInventoryTabUI();
+        }
+
+        function triggerFlashEffect(status) {
+            document.body.classList.remove('flash-win', 'flash-lose');
+            void document.body.offsetWidth;
+            document.body.classList.add(status === 'win' ? 'flash-win' : 'flash-lose');
+        }
+
+        function updateInventoryUI() {
+            const container = document.getElementById('inventory-container');
+            const emptyText = document.getElementById('empty-inventory-text');
+            if(container) container.innerHTML = '';
+            
+            let hasPets = false;
+            for (let key in gameState.pets) {
+                const pet = gameState.pets[key];
+                if (pet.count > 0) {
+                    hasPets = true;
+                    if(container) {
+                        const card = document.createElement('div');
+                        card.className = `pet-card ${key}`;
+                        card.innerHTML = `
+                            <span class="pet-count">x${pet.count}</span>
+                            <div class="pet-emoji">${pet.emoji}</div>
+                            <div class="pet-name">${pet.name}</div>
+                            <div class="rarity-pill ${key}">${key}</div>
+                        `;
+                        container.appendChild(card);
+                    }
+                }
+            }
+            if(emptyText) emptyText.style.display = hasPets ? 'none' : 'block';
+            
+            // Re-render the full inventory tab UI so market/hatch additions appear
+            if (typeof updateInventoryTabUI === 'function') {
+                updateInventoryTabUI();
+            }
+        }
+
+        function switchTab(tabId, element) {
+            playSynthSound('click');
+            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            element.classList.add('active');
+        }
+
+        // Daily (w daily) Claim Update
+        function claimDaily() {
+            const now = Date.now();
+            const limit = 10000; // 10s cooldown
+            const lastTime = gameState.lastDailyTime || 0;
+            
+            if (now - lastTime < limit) {
+                const rem = Math.ceil((limit - (now - lastTime)) / 1000);
+                playSynthSound('lose');
+                logToTerminal('CyberLoot.io', `⏱️ Günlük ödül için **${rem}** saniye beklemelisiniz!`, true, 'error');
+                return;
+            }
+
+            let earned = Math.floor(Math.random() * 4001) + 1000;
+            
+            // Apply Phoenix daily multiplier perk
+            const phoenix = gameState.pets.phoenix || gameState.pets.mythic;
+            let perkMsg = '';
+            if (phoenix && phoenix.count > 0) {
+                const lvl = phoenix.level || 1;
+                const bonusPct = 20 + (lvl - 1) * 5;
+                const bonusCash = Math.floor(earned * (bonusPct / 100));
+                earned += bonusCash;
+                perkMsg = ` (Anka kuşu Bonusu: +${formatNumber(bonusCash)} CL)`;
+            }
+
+            gameState.cash += earned;
+            gameState.lastDailyTime = now;
+
+            playSynthSound('win');
+            triggerFlashEffect('win');
+            logToTerminal('Oyuncu', `w daily`, false);
+            logToTerminal('CyberLoot.io', `🎁 **Daily Ödülü Alındı!** +${formatNumber(earned)} CL Coins ve **+200 XP**!${perkMsg}`, true, 'success');
+            
+            saveGame();
+            updateUI();
+            gainXP(200);
+            checkDailyCooldown();
+        }
+
+        // Daily Cooldown system linked correctly to the active user's gameState
+        function checkDailyCooldown() {
+            const button = document.getElementById('daily-btn');
+            const cooldownText = document.getElementById('daily-cooldown-text');
+            const timerSpan = document.getElementById('cooldown-timer');
+            
+            if (cooldownInterval) clearInterval(cooldownInterval);
+
+            cooldownInterval = setInterval(() => {
+                if (!currentUser) return;
+                
+                const now = Date.now();
+                const lastTime = gameState.lastDailyTime || 0;
+                const diff = now - lastTime;
+                const limit = 10000;
+
+                if (diff < limit) {
+                    button.disabled = true;
+                    cooldownText.style.display = 'block';
+                    timerSpan.innerText = Math.ceil((limit - diff) / 1000);
+                } else {
+                    button.disabled = false;
+                    cooldownText.style.display = 'none';
+                }
+            }, 100);
+        }
+
+        // Flip
+        function playGamble(choice) {
+            const input = document.getElementById('gamble-amount');
+            const amount = parseInt(input.value);
+            
+            if (isNaN(amount) || amount <= 0 || amount > gameState.cash) {
+                playSynthSound('lose');
+                logToTerminal('CyberLoot.io', `❌ Geçersiz veya yetersiz bakiye!`, true, 'error');
+                return;
+            }
+
+            logToTerminal('Oyuncu', `w cf ${formatNumber(amount)} ${choice === 'Heads' ? 'yazı' : 'tura'}`, false);
+
+            let chance = 0.50;
+            // Common Pet (Fox) Bonus
+            const fox = gameState.pets.fox || gameState.pets.common;
+            if (fox && fox.count > 0) {
+                const lvl = fox.level || 1;
+                const bonusPct = 5 + (lvl - 1) * 1;
+                chance = 0.50 + (bonusPct / 100);
+            }
+
+            const coin = document.getElementById('coin-element');
+            const label = document.getElementById('coin-result-label');
+            coin.style.transform = 'rotateY(0deg)';
+            label.innerText = 'Çevriliyor...';
+            
+            const roll = Math.random();
+            const isWin = roll < chance;
+            const finalSide = isWin ? choice : (choice === 'Heads' ? 'Tails' : 'Heads');
+
+            playSynthSound('hatch');
+
+            setTimeout(() => {
+                if (finalSide === 'Heads') {
+                    coin.style.transform = 'rotateY(1800deg)';
+                    coin.innerHTML = '<i class="fa-solid fa-coins"></i>';
+                } else {
+                    coin.style.transform = 'rotateY(1980deg)';
+                    coin.innerHTML = '<i class="fa-solid fa-circle"></i>';
+                }
+            }, 10);
+
+            setTimeout(() => {
+                if (isWin) {
+                    gameState.cash += amount;
+                    label.innerText = `Kazandın! (${finalSide === 'Heads' ? 'Yazı' : 'Tura'})`;
+                    logToTerminal('CyberLoot.io', `🪙 **Göz kamaştırıcı kazanç:** Para **${finalSide === 'Heads' ? 'YAZI' : 'TURA'}** geldi! **+${formatNumber(amount)}** Coins ve **+50 XP**!`, true, 'success');
+                    playSynthSound('win');
+                    triggerFlashEffect('win');
+                } else {
+                    gameState.cash -= amount;
+                    label.innerText = `Kaybettin! (${finalSide === 'Heads' ? 'Yazı' : 'Tura'})`;
+                    logToTerminal('CyberLoot.io', `🪙 **Kayıp:** Para **${finalSide === 'Heads' ? 'YAZI' : 'TURA'}** geldi. **-${formatNumber(amount)}** Coins silindi.`, true, 'error');
+                    playSynthSound('lose');
+                    triggerFlashEffect('lose');
+                }
+                saveGame();
+                updateUI();
+                gainXP(50);
+            }, 1200);
+        }
+
+        // Dice Duel (roll)
+        function setDicePrediction(pred) {
+            playSynthSound('click');
+            dicePrediction = pred;
+            document.getElementById('dice-pred-high').classList.remove('active');
+            document.getElementById('dice-pred-low').classList.remove('active');
+            if (pred === 'high') {
+                document.getElementById('dice-pred-high').classList.add('active');
+            } else {
+                document.getElementById('dice-pred-low').classList.add('active');
+            }
+        }
+
+        // Zar Düellosu
+        function playDiceDuel() {
+            const input = document.getElementById('roll-amount');
+            const amount = parseInt(input.value);
+
+            if (isNaN(amount) || amount <= 0 || amount > gameState.cash) {
+                playSynthSound('lose');
+                logToTerminal('CyberLoot.io', `❌ Geçersiz veya yetersiz bakiye!`, true, 'error');
+                return;
+            }
+
+            logToTerminal('Oyuncu', `w roll ${formatNumber(amount)} ${dicePrediction === 'high' ? 'üst' : 'alt'}`, false);
+
+            const dice = document.getElementById('dice-element');
+            const label = document.getElementById('dice-result-label');
+            dice.classList.add('rolling');
+            label.innerText = 'Zarlar yuvarlanıyor...';
+            playSynthSound('hatch');
+
+            setTimeout(() => {
+                dice.classList.remove('rolling');
+                const rollResult = Math.floor(Math.random() * 100) + 1;
+                dice.innerText = rollResult;
+
+                const isSuccess = (dicePrediction === 'high' && rollResult > 50) || (dicePrediction === 'low' && rollResult <= 50);
+
+                if (isSuccess) {
+                    let winAmt = amount;
+                    // Apply Epic Dragon Dice Roll win bonus perk
+                    const dragon = gameState.pets.epic;
+                    let perkMsg = '';
+                    if (dragon && dragon.count > 0) {
+                        const lvl = dragon.level || 1;
+                        const bonusPct = 15 + (lvl - 1) * 5;
+                        const bonusCoins = Math.floor(winAmt * (bonusPct / 100));
+                        winAmt += bonusCoins;
+                        perkMsg = ` (Ejderha Bonusu: +${formatNumber(bonusCoins)} CL)`;
+                    }
+
+                    gameState.cash += winAmt;
+                    label.innerText = `Kazandın! Zar: ${rollResult}`;
+                    logToTerminal('CyberLoot.io', `🎲 **Zar Düellosu:** Zar **${rollResult}** geldi! Tahminin doğru çıktı. **+${formatNumber(winAmt)}** Coins ve **+50 XP**!${perkMsg}`, true, 'success');
+                    playSynthSound('win');
+                    triggerFlashEffect('win');
+                } else {
+                    gameState.cash -= amount;
+                    label.innerText = `Kaybettin! Zar: ${rollResult}`;
+                    logToTerminal('CyberLoot.io', `🎲 **Zar Düellosu:** Zar **${rollResult}** geldi. Tahminin yanlış çıktı. **-${formatNumber(amount)}** Coins silindi.`, true, 'error');
+                    playSynthSound('lose');
+                    triggerFlashEffect('lose');
+                }
+                saveGame();
+                updateUI();
+                gainXP(50);
+            }, 1000);
+        }
+
+        const cyberSlotSymbols = ['🍒', '🍋', '🍇', '🔔', '💎', '7️⃣'];
+
+        function playSlots() {
+            const input = document.getElementById('slots-amount');
+            const amount = parseInt(input.value);
+
+            if (isNaN(amount) || amount <= 0 || amount > gameState.cash) {
+                playSynthSound('lose');
+                logToTerminal('CyberLoot.io', `❌ Geçersiz veya yetersiz bakiye!`, true, 'error');
+                return;
+            }
+
+            logToTerminal('Oyuncu', `w slots ${formatNumber(amount)}`, false);
+
+            const r1 = document.getElementById('reel-1');
+            const r2 = document.getElementById('reel-2');
+            const r3 = document.getElementById('reel-3');
+            const label = document.getElementById('slots-result-label');
+
+            r1.classList.add('spinning');
+            r2.classList.add('spinning');
+            r3.classList.add('spinning');
+            label.innerText = 'Slotlar dönüyor...';
+            playSynthSound('hatch');
+
+            let count = 0;
+            const spinInterval = setInterval(() => {
+                r1.innerText = cyberSlotSymbols[Math.floor(Math.random() * cyberSlotSymbols.length)];
+                r2.innerText = cyberSlotSymbols[Math.floor(Math.random() * cyberSlotSymbols.length)];
+                r3.innerText = cyberSlotSymbols[Math.floor(Math.random() * cyberSlotSymbols.length)];
+                count++;
+
+                if (count > 5) {
+                    clearInterval(spinInterval);
+                    r1.classList.remove('spinning');
+                    r2.classList.remove('spinning');
+                    r3.classList.remove('spinning');
+
+                    const sym1 = cyberSlotSymbols[Math.floor(Math.random() * cyberSlotSymbols.length)];
+                    const sym2 = cyberSlotSymbols[Math.floor(Math.random() * cyberSlotSymbols.length)];
+                    const sym3 = cyberSlotSymbols[Math.floor(Math.random() * cyberSlotSymbols.length)];
+
+                    r1.innerText = sym1;
+                    r2.innerText = sym2;
+                    r3.innerText = sym3;
+
+                    let mult = 0;
+                    if (sym1 === '7️⃣' && sym2 === '7️⃣' && sym3 === '7️⃣') {
+                        mult = 50; // Jackpot
+                    } else if ((sym1 === '💎' && sym2 === '💎' && sym3 === '💎') || (sym1 === '🔔' && sym2 === '🔔' && sym3 === '🔔')) {
+                        mult = 15; // Super Win
+                    } else if (sym1 === sym2 && sym2 === sym3) {
+                        mult = 5; // Triple Match
+                    } else if (sym1 === sym2 || sym2 === sym3 || sym1 === sym3) {
+                        mult = 2; // Double Match
+                    }
+
+                    if (mult > 0) {
+                        // Apply Rare Cat slots multiplier bonus
+                        const cat = gameState.pets.cat || gameState.pets.rare;
+                        let perkMsg = '';
+                        let baseMult = mult;
+                        if (cat && cat.count > 0) {
+                            const lvl = cat.level || 1;
+                            const catMultiplier = 1.5 + (lvl - 1) * 0.1;
+                            mult = mult * catMultiplier;
+                            perkMsg = ` (Kedi Çarpanı: ${catMultiplier.toFixed(1)}x)`;
+                        }
+
+                        const winAmt = Math.floor(amount * mult);
+                        gameState.cash += (winAmt - amount);
+                        label.innerText = `KAZANDIN! x${baseMult}${perkMsg}`;
+                        logToTerminal('CyberLoot.io', `🎰 **Siber Slot:** [ ${sym1} | ${sym2} | ${sym3} ] geldi! **+${formatNumber(winAmt)}** Coins ve **+50 XP**!${perkMsg}`, true, 'success');
+                        playSynthSound('win');
+                        triggerFlashEffect('win');
+                    } else {
+                        gameState.cash -= amount;
+                        label.innerText = 'Kombinasyon Yok.';
+                        logToTerminal('CyberLoot.io', `🎰 **Siber Slot:** [ ${sym1} | ${sym2} | ${sym3} ] geldi. Eşleşme yok, **-${formatNumber(amount)}** Coins kaybedildi.`, true, 'error');
+                        playSynthSound('lose');
+                        triggerFlashEffect('lose');
+                    }
+                    saveGame();
+                    updateUI();
+                    gainXP(50);
+                }
+            }, 100);
+        }
+
+        // Blackjack
+        function generateDeck() {
+            const suits = [{ char: '♠', style: 'blue' }, { char: '♥', style: 'red' }, { char: '♦', style: 'red' }, { char: '♣', style: 'blue' }];
+            const values = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+            let deck = [];
+            for (let s of suits) {
+                for (let v of values) {
+                    deck.push({ suit: s.char, value: v, style: s.style });
+                }
+            }
+            return shuffle(deck);
+        }
+
+        function shuffle(deck) {
+            for (let i = deck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [deck[i], deck[j]] = [deck[j], deck[i]];
+            }
+            return deck;
+        }
+
+        function calculateBJScore(hand) {
+            let score = 0;
+            let aces = 0;
+            for (let card of hand) {
+                if (['J', 'Q', 'K'].includes(card.value)) {
+                    score += 10;
+                } else if (card.value === 'A') {
+                    aces++;
+                    score += 11;
+                } else {
+                    score += parseInt(card.value);
+                }
+            }
+            while (score > 21 && aces > 0) {
+                score -= 10;
+                aces--;
+            }
+            return score;
+        }
+
+        function renderBJCards() {
+            const pArea = document.getElementById('bj-player-cards');
+            const dArea = document.getElementById('bj-dealer-cards');
+            pArea.innerHTML = '';
+            dArea.innerHTML = '';
+
+            bjPlayerHand.forEach(card => {
+                const div = document.createElement('div');
+                div.className = `bj-card ${card.style}`;
+                div.innerHTML = `<div>${card.value}</div><div class="bj-card-suit">${card.suit}</div>`;
+                pArea.appendChild(div);
+            });
+
+            bjDealerHand.forEach((card, idx) => {
+                const div = document.createElement('div');
+                if (idx === 1 && bjActive) {
+                    div.className = 'bj-card';
+                    div.innerHTML = `<div>?</div><div style="font-size:24px; align-self:center;"><i class="fa-solid fa-user-secret"></i></div>`;
+                } else {
+                    div.className = `bj-card ${card.style}`;
+                    div.innerHTML = `<div>${card.value}</div><div class="bj-card-suit">${card.suit}</div>`;
+                }
+                dArea.appendChild(div);
+            });
+
+            document.getElementById('bj-player-score').innerText = calculateBJScore(bjPlayerHand);
+            document.getElementById('bj-dealer-score').innerText = bjActive ? '?' : calculateBJScore(bjDealerHand);
+        }
+
+        function startBlackjack() {
+            const input = document.getElementById('bj-amount');
+            const amount = parseInt(input.value);
+
+            if (isNaN(amount) || amount <= 0 || amount > gameState.cash) {
+                playSynthSound('lose');
+                logToTerminal('CyberLoot.io', `❌ Blackjack için geçersiz veya yetersiz bahis!`, true, 'error');
+                return;
+            }
+
+            logToTerminal('Oyuncu', `w bj ${formatNumber(amount)}`, false);
+
+            bjBet = amount;
+            bjDeck = generateDeck();
+            bjPlayerHand = [bjDeck.pop(), bjDeck.pop()];
+            bjDealerHand = [bjDeck.pop(), bjDeck.pop()];
+            bjActive = true;
+
+            document.getElementById('bj-hit-btn').disabled = false;
+            document.getElementById('bj-stand-btn').disabled = false;
+            document.getElementById('bj-start-btn').disabled = true;
+
+            playSynthSound('hatch');
+            renderBJCards();
+
+            if (calculateBJScore(bjPlayerHand) === 21) {
+                endBlackjack('win', 'Natural Blackjack! 21 attın!');
+            }
+        }
+
+        function hitBlackjack() {
+            if (!bjActive) return;
+            playSynthSound('click');
+            bjPlayerHand.push(bjDeck.pop());
+            renderBJCards();
+
+            if (calculateBJScore(bjPlayerHand) > 21) {
+                endBlackjack('lose', 'Bust! 21 limitini aştın!');
+            }
+        }
+
+        function standBlackjack() {
+            if (!bjActive) return;
+            bjActive = false;
+
+            while (calculateBJScore(bjDealerHand) < 17) {
+                bjDealerHand.push(bjDeck.pop());
+            }
+
+            renderBJCards();
+
+            const pScore = calculateBJScore(bjPlayerHand);
+            const dScore = calculateBJScore(bjDealerHand);
+
+            if (dScore > 21) {
+                endBlackjack('win', 'Kasa patladı! Kazandın!');
+            } else if (pScore > dScore) {
+                endBlackjack('win', `Kazandın! Skorun: ${pScore} vs Kasa: ${dScore}`);
+            } else if (pScore < dScore) {
+                endBlackjack('lose', `Kaybettin! Skorun: ${pScore} vs Kasa: ${dScore}`);
+            } else {
+                endBlackjack('push', `Berabere (Push)! Skorlar: ${pScore}`);
+            }
+        }
+
+        function endBlackjack(result, message) {
+            bjActive = false;
+            document.getElementById('bj-hit-btn').disabled = true;
+            document.getElementById('bj-stand-btn').disabled = true;
+            document.getElementById('bj-start-btn').disabled = false;
+
+            renderBJCards();
+
+            if (result === 'win') {
+                gameState.cash += bjBet;
+                logToTerminal('CyberLoot.io', `🃏 **Blackjack Sonucu:** ${message} **+${formatNumber(bjBet)}** Coins ve **+50 XP**!`, true, 'success');
+                playSynthSound('win');
+                triggerFlashEffect('win');
+            } else if (result === 'lose') {
+                gameState.cash -= bjBet;
+                logToTerminal('CyberLoot.io', `🃏 **Blackjack Sonucu:** ${message} **-${formatNumber(bjBet)}** Coins.`, true, 'error');
+                playSynthSound('lose');
+                triggerFlashEffect('lose');
+            } else {
+                logToTerminal('CyberLoot.io', `🃏 **Blackjack Sonucu:** ${message} Bahis iade edildi.`, true);
+            }
+            saveGame();
+            updateUI();
+            gainXP(50);
+        }
+
+        // Egg Hatching
+        function hatchEgg(tier) {
+            let eggCost = 5000;
+            let reqLvl = 1;
+
+            if (tier === 'silver') { eggCost = 25000; reqLvl = 5; }
+            if (tier === 'platinum') { eggCost = 100000; reqLvl = 10; }
+
+            if (gameState.level < reqLvl) {
+                playSynthSound('lose');
+                logToTerminal('CyberLoot.io', `🔒 Bu kapsülü açmak için Seviye ${reqLvl} olmalısınız!`, true, 'error');
+                return;
+            }
+
+            if (gameState.cash < eggCost) {
+                playSynthSound('lose');
+                logToTerminal('CyberLoot.io', `❌ Kapsül için yeterli bakiyeniz yok!`, true, 'error');
+                return;
+            }
+
+            logToTerminal('Oyuncu', `w buy ${tier}-capsule`, false);
+
+            gameState.cash -= eggCost;
+            updateUI();
+
+            const roll = Math.random() * 100;
+            let rolledRarity = 'common';
+
+            if (tier === 'bronze') {
+                rolledRarity = roll < 70 ? 'common' : 'rare';
+            } else if (tier === 'silver') {
+                rolledRarity = roll < 75 ? 'rare' : 'epic';
+            } else {
+                rolledRarity = roll < 80 ? 'epic' : 'mythic';
+            }
+
+            // Find all matching pets of rolled rarity
+            let matchingKeys = [];
+            for (let k in gameState.pets) {
+                if (gameState.pets[k].rarity === rolledRarity) {
+                    matchingKeys.push(k);
+                }
+            }
+
+            const chosenKey = matchingKeys[Math.floor(Math.random() * matchingKeys.length)];
+            const rolledPet = gameState.pets[chosenKey];
+            rolledPet.count = (rolledPet.count || 0) + 1;
+
+            playSynthSound('hatch');
+            logToTerminal('CyberLoot.io', `🥚 **Kapsül Kırıldı!** İçinden **[${rolledRarity.toUpperCase()}]** **${rolledPet.emoji} ${rolledPet.name}** çıktı! **+100 XP**!`, true, 'success');
+            playSynthSound('win');
+            triggerFlashEffect('win');
+
+            saveGame();
+            updateUI();
+            gainXP(100);
+            updateInventoryUI();
+            updateMarketSellDropdown();
+        }
+
+        // Pazar
+        function renderMarketListings() {
+            const container = document.getElementById('market-listings-container');
+            container.innerHTML = '';
+            
+            globalMarketListings.forEach(item => {
+                const row = document.createElement('div');
+                row.className = 'market-item';
+                row.innerHTML = `
+                    <div class="market-details">
+                        <span style="font-size: 20px;">${item.emoji}</span>
+                        <div>
+                            <strong style="display:block; font-size:13px;">${item.petName}</strong>
+                            <span class="rarity-pill ${item.rarity}" style="font-size:8px; padding: 2px 4px;">${item.rarity}</span>
+                            <span style="font-size:9px; color:var(--text-muted); margin-left: 5px;">Satıcı: ${item.seller}</span>
+                        </div>
+                    </div>
+                    <div style="display:flex; align-items:center; gap: 8px;">
+                        <span class="market-price"><i class="fa-solid fa-coins"></i> ${formatNumber(item.price)}</span>
+                        <button class="btn btn-outline" style="padding: 4px 8px; font-size:11px;" onclick="buyMarketItem(${item.id})">Al</button>
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+        }
+
+        function updateMarketSellDropdown() {
+            const select = document.getElementById('market-sell-pet-select');
+            if (!select) return;
+            select.innerHTML = '';
+            
+            let hasPets = false;
+            for (let key in gameState.pets) {
+                const pet = gameState.pets[key];
+                if (pet.count > 0) {
+                    hasPets = true;
+                    const opt = document.createElement('option');
+                    opt.value = key;
+                    opt.innerText = `${pet.emoji} ${pet.name} (${pet.count} adet)`;
+                    select.appendChild(opt);
+                }
+            }
+
+            if (!hasPets) {
+                const opt = document.createElement('option');
+                opt.innerText = "Satılabilecek pet yok";
+                select.appendChild(opt);
+            }
+        }
+
+        function buyMarketItem(id) {
+            const index = globalMarketListings.findIndex(x => x.id === id);
+            if (index === -1) return;
+            const item = globalMarketListings[index];
+
+            if (gameState.cash < item.price) {
+                playSynthSound('lose');
+                logToTerminal('CyberLoot.io', `❌ Yetersiz bakiye!`, true, 'error');
+                return;
+            }
+
+            gameState.cash -= item.price;
+            gameState.pets[item.petKey].count = (gameState.pets[item.petKey].count || 0) + 1;
+            
+            globalMarketListings.splice(index, 1);
+            
+            logToTerminal('CyberLoot.io', `🛒 **Pazardan Satın Alındı:** **${item.seller}**'ın **${item.emoji} ${item.petName}** ilanını **${formatNumber(item.price)}** Coins karşılığında satın aldın!`, true, 'success');
+            playSynthSound('win');
+            triggerFlashEffect('win');
+
+            saveGame();
+            updateUI();
+            gainXP(50);
+            updateInventoryUI();
+            updateMarketSellDropdown();
+            renderMarketListings();
+        }
+
+        function listPetOnMarket() {
+            const select = document.getElementById('market-sell-pet-select');
+            const key = select.value;
+            
+            if (!key || !gameState.pets[key] || gameState.pets[key].count <= 0) {
+                playSynthSound('lose');
+                logToTerminal('CyberLoot.io', `❌ Satış için geçerli bir pet bulunamadı!`, true, 'error');
+                return;
+            }
+
+            const priceInput = document.getElementById('market-sell-price');
+            const price = parseInt(priceInput.value);
+            if (isNaN(price) || price <= 0) {
+                playSynthSound('lose');
+                logToTerminal('CyberLoot.io', `❌ Lütfen geçerli fiyat girin!`, true, 'error');
+                return;
+            }
+
+            const pet = gameState.pets[key];
+            pet.count--;
+
+            const listId = Date.now();
+            globalMarketListings.push({
+                id: listId,
+                seller: 'Sen (Oyuncu)',
+                petKey: key,
+                petName: pet.name,
+                emoji: pet.emoji,
+                price: price,
+                rarity: pet.rarity
+            });
+
+            logToTerminal('CyberLoot.io', `🏷️ **Pazara Eklendi:** **${pet.emoji} ${pet.name}** **${formatNumber(price)}** Coins fiyatıyla listelendi.`, true, 'success');
+            playSynthSound('win');
+
+            saveGame();
+            updateUI();
+            gainXP(50);
+            updateInventoryUI();
+            updateMarketSellDropdown();
+            renderMarketListings();
+
+            priceInput.value = '';
+
+            setTimeout(() => {
+                const idx = globalMarketListings.findIndex(x => x.id === listId);
+                if (idx !== -1) {
+                    globalMarketListings.splice(idx, 1);
+                    gameState.cash += price;
+                    logToTerminal('CyberLoot.io', `🔔 **TİCARET TAMAMLANDI:** Pazardaki **${pet.emoji} ${pet.name}** ilanınız bir alıcı tarafından **${formatNumber(price)}** Coins karşılığında satın alındı!`, true, 'success');
+                    playSynthSound('win');
+                    triggerFlashEffect('win');
+                    saveGame();
+                    updateUI();
+                    renderMarketListings();
+                }
+            }, Math.floor(Math.random() * 8000) + 4000);
+        }
+
+        function sendMoneyTransfer() {
+            const recipientIban = document.getElementById('transfer-recipient').value.trim();
+            const amount = parseInt(document.getElementById('transfer-amount').value);
+
+            if (!recipientIban || isNaN(amount) || amount <= 0 || amount > gameState.cash) {
+                playSynthSound('lose');
+                logToTerminal('CyberLoot.io', `❌ Geçersiz alıcı adresi veya yetersiz bakiye!`, true, 'error');
+                return;
+            }
+
+            if (recipientIban === gameState.iban) {
+                playSynthSound('lose');
+                logToTerminal('CyberLoot.io', `❌ Kendi hesabınıza transfer yapamazsınız!`, true, 'error');
+                return;
+            }
+
+            logToTerminal('Oyuncu', `w send ${recipientIban} ${formatNumber(amount)}`, false);
+
+            socket.emit('transferMoney', { sender: currentUser, recipientIban, amount }, (res) => {
+                if (!res.success) {
+                    playSynthSound('lose');
+                    logToTerminal('CyberLoot.io', `❌ Transfer Başarısız: ${res.message}`, true, 'error');
+                    return;
+                }
+
+                gameState.cash = res.newBalance;
+                logToTerminal('CyberLoot.io', `💸 **Transfer Başarılı:** **${res.recipient}** (**${recipientIban}**) hesabına **${formatNumber(amount)}** Coins aktarıldı!`, true, 'success');
+                
+                playSynthSound('win');
+                triggerFlashEffect('win');
+
+                document.getElementById('transfer-recipient').value = '';
+                document.getElementById('transfer-amount').value = '';
+
+                saveGame();
+                updateUI();
+                gainXP(50);
+            });
+        }
+
+        // Dedicated Inventory UI builder showing perks, levels, tooltips, and Fusion
+        function updateInventoryTabUI() {
+            const grid = document.getElementById('full-inventory-grid');
+            if (!grid) return;
+            grid.innerHTML = '';
+
+            let hasAny = false;
+            for (let key in gameState.pets) {
+                if ((gameState.pets[key].count || 0) > 0) hasAny = true;
+            }
+
+            if (!hasAny) {
+                grid.innerHTML = `<div style="grid-column: 1/-1; text-align: center; padding: 40px; color: var(--text-muted); font-size: 14px;">Henüz hiç petiniz yok. "Kapsül & Pet" sekmesinden kapsül satın alabilirsiniz!</div>`;
+                return;
+            }
+
+            for (let key in gameState.pets) {
+                const pet = gameState.pets[key];
+                const count = pet.count || 0;
+                if (count <= 0) continue;
+                const lvl = pet.level || 1;
+                
+                let perkText = '';
+                let shortPerk = '';
+                let currentBonus = 0;
+
+                if (pet.rarity === 'common') {
+                    currentBonus = 5 + (lvl - 1) * 1;
+                    perkText = `Yazı-Tura (cf) Şans Bonusu: +%${currentBonus}`;
+                    shortPerk = `cf şansı +%${currentBonus}`;
+                } else if (pet.rarity === 'rare') {
+                    currentBonus = 1.5 + (lvl - 1) * 0.1;
+                    perkText = `Slot Ödül Çarpanı: ${currentBonus.toFixed(1)}x`;
+                    shortPerk = `slots kazancı ${currentBonus.toFixed(1)}x`;
+                } else if (pet.rarity === 'epic') {
+                    currentBonus = 15 + (lvl - 1) * 5;
+                    perkText = `Zar Düellosu (roll) Kazanç Artışı: +%${currentBonus}`;
+                    shortPerk = `roll kazancı +%${currentBonus}`;
+                } else if (pet.rarity === 'mythic') {
+                    currentBonus = 20 + (lvl - 1) * 5;
+                    perkText = `Günlük Ödül (daily) Artışı: +%${currentBonus}`;
+                    shortPerk = `daily ödülü +%${currentBonus}`;
+                }
+
+                // Add gear stats details if equipped
+                let gearStatsText = "";
+                if (pet.equippedGear && petGears[pet.equippedGear]) {
+                    const gear = petGears[pet.equippedGear];
+                    gearStatsText = `\n[Donanım: ${gear.icon} ${gear.name} (+%${gear.bonus} Perk)]`;
+                }
+
+                const upgradeCost = lvl * 15000;
+                const card = document.createElement('div');
+                card.className = `cyber-card pet-detail-card ${pet.rarity}`;
+                card.style.display = 'flex';
+                card.style.flexDirection = 'column';
+                card.style.justifyContent = 'space-between';
+                card.style.border = `1px solid var(--rarity-${pet.rarity})`;
+                card.style.padding = '18px';
+                
+                // Add attributes for CSS hovering tooltip
+                card.setAttribute('data-value', formatNumber(pet.value));
+                card.setAttribute('data-perk', perkText + gearStatsText);
+
+                if (count === 0) {
+                    card.style.opacity = '0.35';
+                    card.style.filter = 'grayscale(0.85)';
+                }
+
+                // Custom Name formatting
+                const displayName = pet.customName ? `"${pet.customName}"` : pet.name;
+                const subtitleName = pet.customName ? `(${pet.name})` : "";
+
+                card.innerHTML = `
+                    <div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                            <span style="font-size: 11px; text-transform: uppercase; font-weight: 700; color: var(--rarity-${pet.rarity})">${pet.rarity}</span>
+                            <span style="font-weight: 700; font-size: 13px; color: var(--text-primary);">Adet: ${count}</span>
+                        </div>
+                        <div style="text-align: center; margin: 15px 0; position:relative;">
+                            <button class="btn btn-outline" style="position:absolute; top: -5px; right: -5px; padding: 2px 5px; font-size: 9px; min-width:unset;" onclick="renamePet('${key}')" title="İsim Ver">
+                                <i class="fa-solid fa-pen"></i>
+                            </button>
+                            <div style="font-size: 48px; text-shadow: 0 0 10px rgba(255,255,255,0.2);">${pet.emoji}</div>
+                            <div style="font-weight: 800; font-size: 15px; margin-top: 8px; color: var(--text-primary);">${displayName}</div>
+                            ${subtitleName ? `<div style="font-size: 10px; color: var(--text-muted); margin-top: 1px;">${subtitleName}</div>` : ""}
+                            <div style="font-size: 11px; color: var(--accent-cyan); font-weight: 700; margin-top: 4px;">Seviye ${lvl}</div>
+                        </div>
+                        <div style="font-size: 11px; color: var(--text-secondary); background: rgba(0,0,0,0.3); padding: 8px 12px; border-radius: 8px; margin-bottom: 10px; border-left: 3px solid var(--accent-cyan);">
+                            ${shortPerk}
+                        </div>
+                        <div style="font-size: 10px; color: var(--text-muted); margin-bottom: 12px;">
+                            Donanım: <strong style="color:var(--accent-purple);">${pet.equippedGear ? petGears[pet.equippedGear].icon + ' ' + petGears[pet.equippedGear].name : 'Yok'}</strong>
+                            ${count > 0 ? `
+                            <select class="cyber-select" style="font-size: 9px; padding: 2px; width: 100%; margin-top: 5px;" onchange="equipPetGear('${key}', this.value)">
+                                <option value="">-- Donanım Değiştir --</option>
+                                <option value="visor" ${pet.equippedGear === 'visor' ? 'selected' : ''}>🕶️ Neon Gözlük (+%5) [10.000 CL]</option>
+                                <option value="thrusters" ${pet.equippedGear === 'thrusters' ? 'selected' : ''}>🎒 Roket Çantası (+%12) [25.000 CL]</option>
+                                <option value="shield" ${pet.equippedGear === 'shield' ? 'selected' : ''}>🛡️ Holo Kalkan (+%20) [60.000 CL]</option>
+                                <option value="neural" ${pet.equippedGear === 'neural' ? 'selected' : ''}>🧠 Yapay Zeka Çipi (+%35) [150.000 CL]</option>
+                            </select>
+                            ` : ''}
+                        </div>
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: 8px;">
+                        ${count > 0 ? `
+                            <button class="btn btn-outline" style="width: 100%; font-size: 10px; padding: 5px;" onclick="upgradePet('${key}')" ${gameState.cash < upgradeCost ? 'disabled' : ''}>
+                                <i class="fa-solid fa-circle-arrow-up"></i> Geliştir (${formatNumber(upgradeCost)} CL)
+                            </button>
+                        ` : `
+                            <button class="btn btn-outline" style="width: 100%; font-size: 10px; padding: 5px;" disabled>
+                                Kilitli (Kapsül Aç)
+                            </button>
+                        `}
+                        
+                        ${count >= 5 ? `
+                            <button class="btn btn-purple" style="width: 100%; font-size: 10px; padding: 5px;" onclick="fusePets('${key}')" ${gameState.cash < 5000 ? 'disabled' : ''}>
+                                <i class="fa-solid fa-wand-magic-sparkles"></i> 5 Pet Birleştir (5.000 CL)
+                            </button>
+                        ` : ''}
+                    </div>
+                `;
+                grid.appendChild(card);
+            }
+        }
+
+                // Train/Upgrade pet logic
+        function upgradePet(key) {
+            const pet = gameState.pets[key];
+            const lvl = pet.level || 1;
+            const cost = lvl * 15000;
+            if (gameState.cash < cost) {
+                playSynthSound('lose');
+                logToTerminal('CyberLoot.io', `❌ Geliştirme için yeterli bakiye yok!`, true, 'error');
+                return;
+            }
+            gameState.cash -= cost;
+            pet.level = lvl + 1;
+            playSynthSound('win');
+            triggerFlashEffect('win');
+            logToTerminal('CyberLoot.io', `⚡ **PET GELİŞTİRİLDİ:** **${pet.emoji} ${pet.name}** Seviye **${pet.level}**'e yükseltildi! Yeni perk limitiniz devrede.`, true, 'success');
+            saveGame();
+            updateUI();
+        }
+
+        // Pet Fusion (Birleştirme) logic
+        function fusePets(key) {
+            const pet = gameState.pets[key];
+            if (!pet || (pet.count || 0) < 5) {
+                playSynthSound('lose');
+                logToTerminal('CyberLoot.io', `❌ Birleştirme için en az 5 adet aynı pete sahip olmalısınız!`, true, 'error');
+                return;
+            }
+            if (gameState.cash < 5000) {
+                playSynthSound('lose');
+                logToTerminal('CyberLoot.io', `❌ Birleştirme işlem ücreti (5.000 CL Coins) yetersiz!`, true, 'error');
+                return;
+            }
+
+            gameState.cash -= 5000;
+            pet.count -= 5;
+
+            let targetKey = '';
+            if (pet.rarity === 'mythic') {
+                pet.level = (pet.level || 1) + 1;
+                pet.count += 1; // Return 1 pet back upgraded
+                targetKey = key;
+                logToTerminal('CyberLoot.io', `🌀 **KOZMİK BİRLEŞME:** 5 adet **${pet.emoji} ${pet.name}** feda edilerek petiniz **Seviye ${pet.level}**'e yükseltildi!`, true, 'success');
+            } else {
+                let nextRarity = 'rare';
+                if (pet.rarity === 'common') nextRarity = 'rare';
+                else if (pet.rarity === 'rare') nextRarity = 'epic';
+                else if (pet.rarity === 'epic') nextRarity = 'mythic';
+
+                let matching = [];
+                for (let k in gameState.pets) {
+                    if (gameState.pets[k].rarity === nextRarity) {
+                        matching.push(k);
+                    }
+                }
+
+                targetKey = matching[Math.floor(Math.random() * matching.length)];
+                const rewardedPet = gameState.pets[targetKey];
+                rewardedPet.count = (rewardedPet.count || 0) + 1;
+
+                logToTerminal('CyberLoot.io', `🌀 **KOZMİK BİRLEŞME:** 5 adet **${pet.emoji} ${pet.name}** siber feda ile birleştirilerek 1 adet **[${nextRarity.toUpperCase()}]** **${rewardedPet.emoji} ${rewardedPet.name}** elde edildi!`, true, 'success');
+            }
+
+            playSynthSound('win');
+            triggerFlashEffect('win');
+            
+            saveGame();
+            updateUI();
+            updateInventoryUI();
+            updateMarketSellDropdown();
+        }
+
+        // Copy IBAN helper
+        function copyIBAN() {
+            navigator.clipboard.writeText(gameState.iban);
+            playSynthSound('click');
+            logToTerminal('CyberLoot.io', `📋 Hesap numarası kopyalandı: **${gameState.iban}**`, true, 'success');
+        }
+
+        // Siber Crash (Hacker Firewall Escape) game logic
+        let crashBet = 0;
+        let crashMultiplier = 1.00;
+        let crashTarget = 1.00;
+        let crashRunning = false;
+        let crashInterval = null;
+
+        function startCrash() {
+            const input = document.getElementById('crash-amount');
+            const amount = parseInt(input.value);
+            
+            if (isNaN(amount) || amount <= 0 || amount > gameState.cash) {
+                playSynthSound('lose');
+                logToTerminal('CyberLoot.io', `❌ Siber Crash için geçersiz veya yetersiz bahis!`, true, 'error');
+                return;
+            }
+
+            logToTerminal('Oyuncu', `w crash ${formatNumber(amount)}`, false);
+
+            crashBet = amount;
+            gameState.cash -= amount;
+            updateUI();
+
+            document.getElementById('crash-start-btn').disabled = true;
+            document.getElementById('crash-cashout-btn').disabled = false;
+            
+            const statusLabel = document.getElementById('crash-status-label');
+            const multText = document.getElementById('crash-multiplier');
+            statusLabel.innerText = "Veritabanına sızılıyor... Sistem açılıyor...";
+            statusLabel.style.color = "var(--accent-purple)";
+            multText.style.color = "var(--accent-cyan)";
+            multText.style.textShadow = "var(--glow-cyan)";
+            
+            crashMultiplier = 1.00;
+            crashRunning = true;
+
+            const isInstant = Math.random() < 0.10;
+            if (isInstant) {
+                crashTarget = 1.00;
+            } else {
+                crashTarget = parseFloat((1.01 + Math.pow(Math.random(), 3.5) * 20).toFixed(2));
+            }
+
+            const canvas = document.getElementById('crash-canvas');
+            if (canvas) {
+                const ctx = canvas.getContext('2d');
+                canvas.width = canvas.offsetWidth;
+                canvas.height = canvas.offsetHeight;
+                let points = [];
+                const startTime = Date.now();
+
+                if (crashInterval) clearInterval(crashInterval);
+
+                crashInterval = setInterval(() => {
+                    const elapsed = (Date.now() - startTime) / 1000;
+                    crashMultiplier = parseFloat((1.00 + Math.pow(elapsed, 1.4) * 0.15).toFixed(2));
+                    
+                    multText.innerText = `${crashMultiplier.toFixed(2)}x`;
+
+                    ctx.clearRect(0,0, canvas.width, canvas.height);
+                    ctx.strokeStyle = 'rgba(0, 240, 255, 0.4)';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    
+                    points.push({ x: elapsed * 45, y: canvas.height - (crashMultiplier - 1.00) * 12 });
+                    if (points.length > 1) {
+                        ctx.moveTo(points[0].x, points[0].y);
+                        for (let p of points) {
+                            ctx.lineTo(p.x, p.y);
+                        }
+                        ctx.stroke();
+                    }
+
+                    if (Math.random() < 0.12) {
+                        playSynthSound('click');
+                    }
+
+                    if (crashMultiplier >= crashTarget) {
+                        clearInterval(crashInterval);
+                        crashRunning = false;
+                        
+                        document.getElementById('crash-start-btn').disabled = false;
+                        document.getElementById('crash-cashout-btn').disabled = true;
+                        
+                        statusLabel.innerText = "FIREWALL TESPİT ETTİ! Sızıntı kilitlendi.";
+                        statusLabel.style.color = "var(--accent-red)";
+                        multText.style.color = "var(--accent-red)";
+                        multText.style.textShadow = "0 0 15px rgba(255, 45, 85, 0.6)";
+                        
+                        playSynthSound('lose');
+                        triggerFlashEffect('lose');
+                        logToTerminal('CyberLoot.io', `💥 **Siber Crash:** Sızıntı **${crashTarget.toFixed(2)}x** oranında engellendi! **-${formatNumber(crashBet)}** Coins kaybettiniz.`, true, 'error');
+                        
+                        saveGame();
+                        updateUI();
+                    }
+                }, 80);
+            }
+        }
+
+        function cashoutCrash() {
+            if (!crashRunning) return;
+            
+            clearInterval(crashInterval);
+            crashRunning = false;
+            
+            document.getElementById('crash-start-btn').disabled = false;
+            document.getElementById('crash-cashout-btn').disabled = true;
+            
+            const statusLabel = document.getElementById('crash-status-label');
+            const winAmt = Math.floor(crashBet * crashMultiplier);
+            
+            statusLabel.innerText = "GÜVENLİ VERİ AKTARIMI TAMAMLANDI!";
+            statusLabel.style.color = "var(--accent-green)";
+            
+            gameState.cash += winAmt;
+            playSynthSound('win');
+            triggerFlashEffect('win');
+            logToTerminal('CyberLoot.io', `💾 **Siber Crash:** **${crashMultiplier.toFixed(2)}x** çarpanında kaçış başarılı! **+${formatNumber(winAmt)}** Coins ve **+50 XP** kazandınız!`, true, 'success');
+            
+            saveGame();
+            updateUI();
+            gainXP(50);
+        }
+
+// Crypto Simulation Database & Global Variables
+        let cryptoPrices = {
+            ltc: { name: 'LootCoin', code: 'LTC', price: 500, change: 0 },
+            celn: { name: 'CyberElon', code: 'CELN', price: 50, change: 0 },
+            rgt: { name: 'RigToken', code: 'RGT', price: 2000, change: 0 }
+        };
+
+        function initCryptoExchange() {
+            const select = document.getElementById('crypto-trade-select');
+            if (!select) return;
+            select.innerHTML = '';
+            
+            for (let key in cryptoPrices) {
+                const opt = document.createElement('option');
+                opt.value = key;
+                opt.innerText = `${cryptoPrices[key].name} (${cryptoPrices[key].code})`;
+                select.appendChild(opt);
+            }
+            // Initial render via socket state
+            updateCryptoTradePanel();
+        }
+
+        // updateCryptoPrices is now handled by the server socket
+
+        function renderCryptoExchange() {
+            const body = document.getElementById('crypto-table-body');
+            if (!body) return;
+            body.innerHTML = '';
+
+            for (let key in cryptoPrices) {
+                const coin = cryptoPrices[key];
+                const isPositive = coin.change >= 0;
+                const color = isPositive ? 'var(--accent-green)' : 'var(--accent-red)';
+                const icon = isPositive ? '📈' : '📉';
+
+                const row = document.createElement('tr');
+                row.style.borderBottom = '1px solid rgba(255,255,255,0.05)';
+                row.innerHTML = `
+                    <td style="padding: 12px 5px;">
+                        <strong style="color: var(--text-primary);">${coin.name}</strong>
+                        <span style="font-size: 10px; color: var(--text-muted); display:block;">${coin.code}</span>
+                    </td>
+                    <td style="padding: 12px 5px; text-align: right; font-weight:700;">${formatNumber(coin.price)} CL</td>
+                    <td style="padding: 12px 5px; text-align: right; color: ${color}; font-weight: 700;">
+                        ${icon} ${isPositive ? '+' : ''}${coin.change.toFixed(2)}%
+                    </td>
+                `;
+                body.appendChild(row);
+            }
+
+            // Update portfolio card values
+            if (currentUser && gameState && gameState.crypto) {
+                const ltcOwned = gameState.crypto.ltc || 0;
+                const celnOwned = gameState.crypto.celn || 0;
+                const rgtOwned = gameState.crypto.rgt || 0;
+
+                const ltcVal = Math.round(ltcOwned * cryptoPrices.ltc.price);
+                const celnVal = Math.round(celnOwned * cryptoPrices.celn.price);
+                const rgtVal = Math.round(rgtOwned * cryptoPrices.rgt.price);
+
+                const elLtc = document.getElementById('portfolio-ltc');
+                const elLtcVal = document.getElementById('portfolio-ltc-val');
+                const elCeln = document.getElementById('portfolio-celn');
+                const elCelnVal = document.getElementById('portfolio-celn-val');
+                const elRgt = document.getElementById('portfolio-rgt');
+                const elRgtVal = document.getElementById('portfolio-rgt-val');
+
+                if (elLtc) elLtc.innerText = `${formatNumber(ltcOwned)} LTC`;
+                if (elLtcVal) elLtcVal.innerText = `${formatNumber(ltcVal)} CL`;
+
+                if (elCeln) elCeln.innerText = `${formatNumber(celnOwned)} CELN`;
+                if (elCelnVal) elCelnVal.innerText = `${formatNumber(celnVal)} CL`;
+
+                if (elRgt) elRgt.innerText = `${formatNumber(rgtOwned)} RGT`;
+                if (elRgtVal) elRgtVal.innerText = `${formatNumber(rgtVal)} CL`;
+            }
+        }
+
+        function updateCryptoTradePanel() {
+            const select = document.getElementById('crypto-trade-select');
+            const display = document.getElementById('crypto-owned-display');
+            if (!select || !display || !gameState.crypto) return;
+
+            const key = select.value;
+            const owned = gameState.crypto[key] || 0;
+            display.innerText = `${formatNumber(owned)} ${cryptoPrices[key].code}`;
+        }
+
+        function buyCrypto() {
+            const select = document.getElementById('crypto-trade-select');
+            const amountInput = document.getElementById('crypto-trade-amount');
+            const key = select.value;
+            const amount = parseFloat(amountInput.value);
+
+            if (isNaN(amount) || amount <= 0) {
+                playSynthSound('lose');
+                logToTerminal('CyberLoot.io', `❌ Lütfen satın almak için geçerli bir miktar girin!`, true, 'error');
+                return;
+            }
+
+            const coin = cryptoPrices[key];
+            const totalCost = Math.round(amount * coin.price);
+
+            if (gameState.cash < totalCost) {
+                playSynthSound('lose');
+                logToTerminal('CyberLoot.io', `❌ Kripto alımı için bakiye yetersiz! Gereken: **${formatNumber(totalCost)}** CL`, true, 'error');
+                return;
+            }
+
+            gameState.cash -= totalCost;
+            gameState.crypto[key] = (gameState.crypto[key] || 0) + amount;
+            
+            playSynthSound('win');
+            logToTerminal('CyberLoot.io', `📈 **Kripto Satın Alındı:** **${formatNumber(amount)} ${coin.code}** alındı. Maliyet: **${formatNumber(totalCost)}** CL Coins.`, true, 'success');
+            
+            saveGame();
+            updateUI();
+            updateCryptoTradePanel();
+            amountInput.value = '';
+        }
+
+        function sellCrypto() {
+            const select = document.getElementById('crypto-trade-select');
+            const amountInput = document.getElementById('crypto-trade-amount');
+            const key = select.value;
+            const amount = parseFloat(amountInput.value);
+            const owned = gameState.crypto[key] || 0;
+
+            if (isNaN(amount) || amount <= 0 || amount > owned) {
+                playSynthSound('lose');
+                logToTerminal('CyberLoot.io', `❌ Yetersiz coin bakiyesi veya geçersiz miktar!`, true, 'error');
+                return;
+            }
+
+            const coin = cryptoPrices[key];
+            const earnings = Math.round(amount * coin.price);
+
+            gameState.cash += earnings;
+            gameState.crypto[key] = owned - amount;
+
+            playSynthSound('win');
+            logToTerminal('CyberLoot.io', `📉 **Kripto Satışı:** **${formatNumber(amount)} ${coin.code}** satıldı. Kazanılan: **${formatNumber(earnings)}** CL Coins.`, true, 'success');
+
+            saveGame();
+            updateUI();
+            updateCryptoTradePanel();
+            amountInput.value = '';
+        }
+
+        function buyMaxCrypto() {
+            const select = document.getElementById('crypto-trade-select');
+            const key = select.value;
+            const coin = cryptoPrices[key];
+            const maxAmount = Math.floor(gameState.cash / coin.price);
+
+            if (maxAmount <= 0) {
+                playSynthSound('lose');
+                logToTerminal('CyberLoot.io', `❌ Yetersiz bakiye! Maksimum alım gücünüz 0.`, true, 'error');
+                return;
+            }
+
+            const totalCost = maxAmount * coin.price;
+            gameState.cash -= totalCost;
+            gameState.crypto[key] = (gameState.crypto[key] || 0) + maxAmount;
+
+            playSynthSound('win');
+            logToTerminal('CyberLoot.io', `📈 **Maksimum Kripto Alımı:** **${formatNumber(maxAmount)} ${coin.code}** satın alındı. Maliyet: **${formatNumber(totalCost)}** CL.`, true, 'success');
+
+            saveGame();
+            updateUI();
+            updateCryptoTradePanel();
+        }
+
+        function sellAllCrypto() {
+            const select = document.getElementById('crypto-trade-select');
+            const key = select.value;
+            const owned = gameState.crypto[key] || 0;
+
+            if (owned <= 0) {
+                playSynthSound('lose');
+                logToTerminal('CyberLoot.io', `❌ Satılacak coininiz yok!`, true, 'error');
+                return;
+            }
+
+            const coin = cryptoPrices[key];
+            const earnings = Math.round(owned * coin.price);
+
+            gameState.cash += earnings;
+            gameState.crypto[key] = 0;
+
+            playSynthSound('win');
+            logToTerminal('CyberLoot.io', `📉 **Toplu Satış:** **${formatNumber(owned)} ${coin.code}** satıldı. Bakiye aktarıldı: **+${formatNumber(earnings)}** CL.`, true, 'success');
+
+            saveGame();
+            updateUI();
+            updateCryptoTradePanel();
+        }
+
+        // Mining Rigs Passive Income Logic
+        const miningRigs = {
+            bronze: { name: 'Bronz Madencilik Rigi', price: 25000, cps: 5, icon: '🥉' },
+            silver: { name: 'Gümüş Madencilik Rigi', price: 100000, cps: 30, icon: '🥈' },
+            platinum: { name: 'Platin Madencilik Rigi', price: 500000, cps: 200, icon: '🥇' },
+            quantum: { name: 'Kuantum Madencilik Rigi', price: 2000000, cps: 1000, icon: '🌌' }
+        };
+
+        function renderLeaderboard(board) {
+            const tbody = document.getElementById('leaderboard-body');
+            if (!tbody) return;
+            tbody.innerHTML = '';
+
+            if (!board || board.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" style="padding: 40px; text-align: center; color: var(--text-muted);">Henüz kayıtlı oyuncu yok.</td></tr>';
+                return;
+            }
+
+            board.forEach((entry, index) => {
+                const rank = index + 1;
+                let rankIcon = rank;
+                let rankStyle = 'color: var(--text-muted); font-weight: 600;';
+                let rowBg = '';
+
+                if (rank === 1) { rankIcon = '🥇'; rankStyle = 'font-size: 20px;'; rowBg = 'background: rgba(255, 183, 0, 0.08);'; }
+                else if (rank === 2) { rankIcon = '🥈'; rankStyle = 'font-size: 20px;'; rowBg = 'background: rgba(192, 192, 192, 0.06);'; }
+                else if (rank === 3) { rankIcon = '🥉'; rankStyle = 'font-size: 20px;'; rowBg = 'background: rgba(176, 141, 87, 0.06);'; }
+
+                const isMe = currentUser && entry.username === currentUser;
+                const highlight = isMe ? 'border-left: 3px solid var(--accent-cyan); background: rgba(0, 240, 255, 0.06);' : '';
+
+                const row = document.createElement('tr');
+                row.style.cssText = `border-bottom: 1px solid rgba(255,255,255,0.04); transition: background 0.2s; ${rowBg} ${highlight}`;
+                row.onmouseenter = () => { row.style.background = 'rgba(188, 19, 254, 0.08)'; };
+                row.onmouseleave = () => { row.style.background = rowBg || (isMe ? 'rgba(0, 240, 255, 0.06)' : ''); };
+
+                row.innerHTML = `
+                    <td style="padding: 12px 16px; ${rankStyle}">${rankIcon}</td>
+                    <td style="padding: 12px 16px; font-weight: ${isMe ? '800' : '500'}; color: ${isMe ? 'var(--accent-cyan)' : 'var(--text-primary)'};">
+                        ${isMe ? '⚡ ' : ''}${entry.username}
+                        ${isMe ? '<span style="font-size:9px; margin-left:6px; padding:2px 6px; background:var(--accent-cyan); color:#000; border-radius:4px; font-weight:800;">SEN</span>' : ''}
+                    </td>
+                    <td style="padding: 12px 16px; text-align: center; color: var(--accent-purple); font-weight: 700;">Lvl ${entry.level}</td>
+                    <td style="padding: 12px 16px; text-align: right; font-weight: 700; color: var(--accent-green); font-family: 'JetBrains Mono', monospace; font-size: 12px;">
+                        <i class="fa-solid fa-coins" style="color: var(--accent-gold); margin-right: 4px;"></i> ${formatNumber(entry.wealth)} CL
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        function renderMiningRigs() {
+            const container = document.getElementById('mining-rigs-container');
+            if (!container) return;
+            container.innerHTML = '';
+
+            let totalCps = 0;
+
+            for (let key in miningRigs) {
+                const rig = miningRigs[key];
+                const owned = gameState.mining[key] || 0;
+                totalCps += owned * rig.cps;
+
+                const card = document.createElement('div');
+                card.className = 'egg-tier-card';
+                card.innerHTML = `
+                    <div style="font-size: 32px;">${rig.icon}</div>
+                    <h3 style="margin: 8px 0; font-size:14px; font-weight:700;">${rig.name}</h3>
+                    <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 12px;">
+                        Pasif Üretim: <strong style="color:var(--accent-purple);">+${rig.cps} CL / sn</strong><br>
+                        Sahip Olunan: <strong style="color:var(--text-primary); font-size:13px;">${owned} adet</strong>
+                    </div>
+                    <button class="btn btn-purple" style="width: 100%; font-size: 11px;" onclick="buyMiningRig('${key}')" ${gameState.cash < rig.price ? 'disabled' : ''}>
+                        Satın Al (${formatNumber(rig.price)} CL)
+                    </button>
+                `;
+                container.appendChild(card);
+            }
+
+            document.getElementById('mining-cps-display').innerText = formatNumber(totalCps);
+        }
+
+        function buyMiningRig(tier) {
+            const rig = miningRigs[tier];
+            if (!rig) return;
+
+            if (gameState.cash < rig.price) {
+                playSynthSound('lose');
+                logToTerminal('CyberLoot.io', `❌ Rig alımı için bakiye yetersiz!`, true, 'error');
+                return;
+            }
+
+            gameState.cash -= rig.price;
+            gameState.mining[tier] = (gameState.mining[tier] || 0) + 1;
+            
+            playSynthSound('win');
+            logToTerminal('CyberLoot.io', `⚡ **Yeni Rig Kuruldu:** **${rig.name}** satın alındı! Pasif bakiye akışınız **+${rig.cps} CL/sn** arttı.`, true, 'success');
+
+            saveGame();
+            updateUI();
+            renderMiningRigs();
+        }
+
+        // Live market listings simulator
+        setInterval(() => {
+            if (!currentUser) return;
+            if (globalMarketListings.length < 5) {
+                const keys = ['fox', 'rabbit', 'raccoon', 'hamster', 'cat', 'panda', 'koala', 'owlet', 'dragon', 'lion', 'tiger', 'unicorn'];
+                const botNames = ['GlitchBot', 'AeroSlick', 'BitTrader', 'SatoshiX', 'CryptHacker'];
+                const key = keys[Math.floor(Math.random() * keys.length)];
+                const pet = gameState.pets[key];
+                
+                const price = Math.floor(pet.value * (0.85 + Math.random() * 0.3));
+                
+                globalMarketListings.push({
+                    id: Date.now(),
+                    seller: botNames[Math.floor(Math.random() * botNames.length)],
+                    petKey: key,
+                    petName: pet.name,
+                    emoji: pet.emoji,
+                    price: price,
+                    rarity: pet.rarity
+                });
+
+                renderMarketListings();
+            }
+        }, 12000);
+
+        // Crypto price fluctuation timer - updates every 10 seconds
+        setInterval(() => {
+            // updateCryptoPrices is deleted
+        }, 10000);
+
+        // Mining rigs passive income loop - adds passive cash every 1 second
+        setInterval(() => {
+            if (!currentUser || !gameState.mining) return;
+            
+            const bronze = gameState.mining.bronze || 0;
+            const silver = gameState.mining.silver || 0;
+            const platinum = gameState.mining.platinum || 0;
+            const quantum = gameState.mining.quantum || 0;
+
+            const income = (bronze * 5) + (silver * 30) + (platinum * 200) + (quantum * 1000);
+            if (income > 0) {
+                gameState.cash += income;
+                saveGame();
+                updateUI();
+                renderMiningRigs();
+            }
+        }, 1000);
+
+        // Pet Rename logic (cost: 1,000 CL)
+        function renamePet(key) {
+            const pet = gameState.pets[key];
+            if (!pet || (pet.count || 0) <= 0) {
+                playSynthSound('lose');
+                logToTerminal('CyberLoot.io', `❌ Kilitli petlere isim veremezsiniz!`, true, 'error');
+                return;
+            }
+
+            if (gameState.cash < 1000) {
+                playSynthSound('lose');
+                logToTerminal('CyberLoot.io', `❌ İsim verme işlem ücreti (1.000 CL Coins) yetersiz!`, true, 'error');
+                return;
+            }
+
+            const newName = prompt(`Petiniz "${pet.name}" için yeni bir siber isim girin (Boş bırakırsanız varsayılan isim kullanılır):`, pet.customName || "");
+            if (newName === null) return; // Cancelled
+
+            gameState.cash -= 1000;
+            pet.customName = newName.trim();
+            
+            playSynthSound('win');
+            triggerFlashEffect('win');
+            logToTerminal('CyberLoot.io', `🏷️ **PET İSMİ DEĞİŞTİRİLDİ:** Petinizin yeni ismi: **${pet.customName || pet.name}**! 1.000 CL Coins tahsil edildi.`, true, 'success');
+
+            saveGame();
+            updateUI();
+            updateInventoryUI();
+            updateMarketSellDropdown();
+        }
+
+        // Pet Accessories / Cyber Gear equipping logic
+        function equipPetGear(key, gearKey) {
+            const pet = gameState.pets[key];
+            if (!pet || (pet.count || 0) <= 0) {
+                playSynthSound('lose');
+                logToTerminal('CyberLoot.io', `❌ Kilitli petlere donanım takamazsınız!`, true, 'error');
+                return;
+            }
+
+            if (!gearKey) {
+                // Unequip
+                pet.equippedGear = '';
+                playSynthSound('click');
+                logToTerminal('CyberLoot.io', `🔧 **Donanım Çıkarıldı:** **${pet.customName || pet.name}** üzerindeki donanım söküldü.`, true, 'success');
+                saveGame();
+                updateUI();
+                return;
+            }
+
+            const gear = petGears[gearKey];
+            if (!gear) return;
+
+            if (pet.equippedGear === gearKey) {
+                return; // Already equipped
+            }
+
+            if (gameState.cash < gear.price) {
+                playSynthSound('lose');
+                logToTerminal('CyberLoot.io', `❌ Donanım satın almak için bakiye yetersiz! Gereken: **${formatNumber(gear.price)}** CL`, true, 'error');
+                updateInventoryTabUI(); // Reset selection in dropdown
+                return;
+            }
+
+            gameState.cash -= gear.price;
+            pet.equippedGear = gearKey;
+
+            playSynthSound('win');
+            triggerFlashEffect('win');
+            logToTerminal('CyberLoot.io', `🛡️ **SİBER DONANIM SATIN ALINDI:** **${pet.customName || pet.name}** petinize **${gear.icon} ${gear.name}** takıldı! Perk bonusu **+%${gear.bonus}** arttı!`, true, 'success');
+
+            saveGame();
+            updateUI();
+        }
+
+
+
+        window.onload = loadGame;
+    </script>
+</body>
+</html>
